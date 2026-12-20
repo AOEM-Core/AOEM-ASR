@@ -1,0 +1,80 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>口周材质对照 · P03C</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f4ef;color:#19302e;font:15px/1.55 "Microsoft YaHei UI",sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1680px,95%);margin:auto;padding:24px 0 55px}header,.line,nav,figcaption{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding:0 0 14px;border-bottom:1px solid #b7c5bd}small,summary,header{font-weight:600}header small{letter-spacing:.14em}h1{font-size:clamp(24px,2.1vw,36px);margin:21px 0 9px;letter-spacing:-.03em}
+h2{margin:30px 0 12px;font-size:21px}p{margin:4px 0 16px;color:#4e6561}button,select{font:inherit;border:1px solid #b6c6c0;background:#fff;padding:7px 15px;color:inherit;cursor:pointer;border-radius:7px}
+button:hover,select:hover{border-color:#156356}button[aria-pressed=true],.main{background:#0e5449;color:#fff;border-color:#0e5449}
+nav{justify-content:flex-start}nav span{margin-left:auto;color:#40645b;font-size:14px}
+#grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:16px 0 10px}figure{margin:0}
+figcaption{font-size:15px;font-weight:600;margin:0 0 7px}figcaption small{color:#59706b;font-weight:400}
+.viewport{border-radius:9px;overflow:hidden;background:#deded8;aspect-ratio:4/3}img{width:100%;height:100%;display:block;object-fit:contain;transform:scale(1.48);transform-origin:50% 55%}
+.full img{transform:none}.detail img{transform:scale(2.35)}
+input[type=range]{flex:1;accent-color:#0e695d;min-width:140px;cursor:pointer}
+#phase{font-weight:600;min-width:155px}#info{font-family:Consolas,monospace}
+.line{margin:12px 0}article{border:1px solid #ccd4cd;border-radius:10px;overflow:auto;background:#fff}
+table{border-collapse:collapse;white-space:nowrap;width:100%;font-size:14px}td,th{padding:9px 16px;text-align:right;border-bottom:1px solid #e3e8e4}
+th{font-size:13px;background:#e8eeea}td:first-child,th:first-child{text-align:left}tr:last-child td{border-bottom:0}
+tr.sel{background:#d8efe6;color:#134e43;font-weight:600}summary{cursor:pointer;margin:20px 0 12px}
+section{padding:14px 20px;border-left:3px solid #246e60;background:#e6ede9;margin-top:24px}section p{margin:5px 0}
+code{font:14px Consolas,monospace;word-break:break-all}footer{margin-top:24px;font-size:13px;color:#56726d}
+@media(max-width:850px){#grid{grid-template-columns:1fr}nav span{margin-left:0}figcaption{font-size:14px}main{width:92%}}
+</style>
+<main>
+<header><small>AOEM · ASR　 /　 P03C</small><span>私有审图　·　640 × 480　·　AgX</span></header>
+<h1>同一口型，三种光照重建结果</h1>
+<p>冻结后新渲染的 30 组条件。前 24 组沿六种口型切换，后 6 组固定张口和光源，只改变观察方向。</p>
+<nav><button id="arc">口型与灯光</button><button id="shine">高光随视角</button>
+<select id="zoom" aria-label="取景"><option value="">口周近景</option><option value="detail">唇缘细节</option><option value="full">完整画幅</option></select>
+<select id="aa" aria-label="采样"><option value="0">单采样 · 冻结版</option><option value="2">4× MSAA · 覆盖区采样复测</option></select>
+<span>键盘 ← → 切换　空格播放</span></nav>
+<div id="grid">
+<figure><figcaption>Cycles 参考<small>128 次采样</small></figcaption><div class="viewport"><img alt="参考"></div></figure>
+<figure><figcaption>P03 原版<small>固定结构 · 33 个系数</small></figcaption><div class="viewport"><img alt="原版"></div></figure>
+<figure><figcaption id="found"></figcaption><div class="viewport"><img alt="搜索候选"></div></figure>
+</div>
+<div class="line"><span id="phase"></span><button id="prev" aria-label="上一组">←</button><button class="main" id="play">播放</button><button id="next" aria-label="下一组">→</button><input type="range" id="slider" aria-label="条件编号" min="0" max="29" value="4"><span id="info"></span></div>
+<p>三图统一取景，点图查看全尺寸。完整画幅中的黑色区域超出口周网格。指标仅计算指定区域。4× 采样为冻结后追加的对照。</p>
+<h2>独立验证 · 30 帧均值</h2>
+<p>数值为线性 RGB 平均绝对误差，越低越好。高光单独对照 Cycles 光泽分量，其余列对照最终合成色。</p>
+<article><table><thead><tr><th>程序</th><th>全唇高光</th><th>最亮 10%</th><th>唇部合成</th><th>唇缘</th><th>口周含口内</th></tr></thead><tbody id="valid"></tbody></table></article>
+<section><strong>如何看这次结果</strong>
+<p>保留原 P03。搜索组首选将高光从 11 项减到 5 项，全唇高光误差增加约 7.6%。人工系数在全唇平均值上更低，但最亮区域的误差更高。</p>
+<p>APFL 在实测分箱上组合出 (h²)⁴ 和 2u/(1+u)。第一项拟合后权重为零，第二项在另一候选中有贡献。搜索组首选使用的是 ASR 搜索出的另一套组合。</p></section>
+<details><summary>查看 24 个编译程序的筛选记录</summary>
+<p>以下为冻结前的 19 个开发帧和实机计时。得分为画质相对误差加归一化 P95 成本，越低越好。耗时包括主机提交和等待。</p>
+<article><table><thead><tr><th>程序</th><th>项</th><th>RGB 系数数</th><th>顶点程序 B</th><th>P95 ms</th><th>画质</th><th>总分</th></tr></thead><tbody id="rank"></tbody></table></article></details>
+<footer>冻结记录　<code id="hash"></code></footer></main>
+<script>
+const data=/*DATA*/null, $=id=>document.getElementById(id), ims=Array.from(document.querySelectorAll('img'));
+let timer=0,i=4;
+const names=['m','a','i','o','u','f'];
+function draw(n){
+  i=(n+30)%30;
+  const r=data.tests[i], a=Number($('aa').value), from=names[r.i-12], to=names[r.j-12];
+  $('phase').textContent=(i+1)+' / 30　'+from+(from===to?'':' → '+to+'  '+(100*r.t).toFixed(1)+'%');
+  $('info').textContent='视角 '+r.yaw.toFixed(1)+'°　灯组 '+r.phi.toFixed(1)+'°　主光 ×'+r.gain.toFixed(2);
+  $('arc').setAttribute('aria-pressed',i<24);$('shine').setAttribute('aria-pressed',i>=24);
+  $('slider').value=i;
+  ims.forEach((el,k)=>el.src=r.files[k?a+k:0]);
+}
+function toggle(){
+  if(timer){clearInterval(timer);timer=0}else timer=setInterval(()=>draw(i===23?0:i===29?24:i+1),750);
+  $('play').textContent=timer?'暂停':'播放';
+}
+$('found').innerHTML='搜索组 · '+data.search+'<small>自动组合 · 15 个系数</small>';
+$('slider').oninput=e=>draw(Number(e.target.value));$('prev').onclick=()=>draw(i-1);$('next').onclick=()=>draw(i+1);
+$('play').onclick=toggle;$('arc').onclick=()=>draw(0);$('shine').onclick=()=>draw(24);
+$('zoom').onchange=e=>$('grid').className=e.target.value;$('aa').onchange=()=>draw(i);
+ims.forEach(im=>im.onclick=()=>window.open(im.src,'_blank','noopener'));
+window.onkeydown=e=>{
+ if(['SELECT','INPUT','BUTTON'].includes(e.target.tagName))return;
+ if(e.key==='ArrowLeft')draw(i-1);if(e.key==='ArrowRight')draw(i+1);if(e.key===' '){e.preventDefault();toggle()}
+};
+function row(sel,cols){return '<tr class="'+(sel?'sel':'')+'"><td>'+cols.join('</td><td>')+'</td></tr>'}
+const labels={manual:'人工固定',fit:'仅拟合',p03:'原 P03',s1_soft:'搜索组首选',s6_soft:'含 APFL 幂函数',s7_soft:'含 APFL 分式',p03_centroid:'原 P03 · 4× 复测',s1_soft_centroid:'搜索组首选 · 4× 复测'};
+$('valid').innerHTML=Object.keys(labels).filter(n=>data.metrics[n]).map(n=>row(n===data.top,[labels[n],...['gloss','peak','lip','edge','roi'].map(k=>data.metrics[n][k].toFixed(7))])).join('');
+$('rank').innerHTML=data.table.map(r=>row(r.name===data.top||r.name===data.search,[r.name,r.terms.join('  ·  '),3*r.params.length,r.bytes,r.p95.toFixed(4),r.q.toFixed(5),r.score.toFixed(5)])).join('');
+$('hash').textContent=data.lock;draw(4)
+</script></html>
