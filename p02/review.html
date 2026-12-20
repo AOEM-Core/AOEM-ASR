@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>芽 · P02 口周验证</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#111617;color:#f1f2eb;font:15px/1.55 "Microsoft YaHei UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1350px;margin:auto;padding:24px 24px 48px}header,.line,nav,.play{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{margin-bottom:20px}h1{font-size:25px;letter-spacing:.4px;margin:2px 0}small,.quiet,footer{color:#a9b7ba;font-size:13px}small{letter-spacing:1px}
+em{color:#7ae0c6;font:inherit}button,select{border:1px solid #3d484b;background:#202729;color:#e5efeb;font:inherit;font-size:14px;padding:7px 13px;border-radius:7px;cursor:pointer}
+button:disabled{opacity:.35;cursor:default}button:hover,select:hover{border-color:#82d6c3}button[aria-pressed=true],#auto{color:#0e2421;background:#93e4cd;border-color:#93e4cd}button:focus-visible{outline:2px solid #eee}
+nav{justify-content:flex-start;gap:6px;margin-bottom:16px}figure{margin:0;min-width:0}figcaption{display:flex;justify-content:space-between;margin-bottom:8px}a{color:inherit;text-decoration:none;font-size:13px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.frame{position:relative;overflow:hidden;aspect-ratio:4/3;background:#1a2122;border-radius:10px}
+img{display:block;width:100%;height:100%;object-fit:cover}
+.zoom img{transform:scale(1.6);transform-origin:50% 50%}
+#slideFrame{display:none;max-width:790px;margin:auto;position:relative}
+#slideFrame img{position:absolute;inset:0}#reveal{position:absolute;inset:0 auto 0 50%;width:2px;background:#fff}
+#blend{position:absolute;width:100%;height:100%;inset:0;margin:0;opacity:0;cursor:ew-resize}
+.sliding .pair{display:none}.sliding #slideFrame{display:block}
+#caption{font-size:19px;font-weight:600}.play{margin:14px 0 12px}.play input{flex:1;min-width:120px;accent-color:#93e4cd}
+.line{margin:12px 0}.bar{display:flex;gap:4px;margin-bottom:14px}.bar button{padding:0;border:0;height:13px;flex:1;border-radius:2px;background:#354548}.bar button:hover{background:#538279}.bar button[aria-pressed=true]{background:#93e4cd}
+.metrics{border-top:1px solid #334043;display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:14px 0}
+strong{display:block;font-size:20px;font-weight:500}.metrics span{color:#b6c3c5;font-size:13px}footer{border-top:1px solid #334043;padding:12px 0}
+@media(max-width:760px){main{padding:14px}.pair{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(3,1fr)}button{padding:6px 9px}.bar{gap:2px}h1{font-size:21px}}
+</style>
+<main>
+<header><div><small><em>AOEM–ASR</em>　/　P02　/　YA–001</small><h1>芽 · 六口型表面重建</h1></div><div class="quiet">D87　·　640 × 480　·　同机位 AgX<br>只评口周皮肤与嘴唇，口腔内部未重建</div></header>
+<nav id="groups"></nav>
+<div class="line"><div><span id="caption"></span>　<span id="pose" class="quiet"></span></div>
+<div><button id="version">对比双口型版</button> <button id="zoom">放大唇部</button> <button id="slide">拖动叠图</button></div></div>
+<section id="stage">
+<div class="pair">
+<figure><figcaption>Cycles 参考 <a id="refLink" target="_blank">看原图 ↗</a></figcaption><div class="frame"><img id="ref" alt="D87 Cycles 参考"></div></figure>
+<figure><figcaption><em id="variant">ASR 常驻重建 · 六口型补色</em><a id="outLink" target="_blank">看原图 ↗</a></figcaption><div class="frame"><img id="out" alt="Vulkan 口周皮肤实绘"></div></figure>
+</div>
+<div class="frame" id="slideFrame"><img id="base" alt="右侧 ASR"><img id="topimg" alt="左侧 Cycles"><div id="reveal"></div><input aria-label="左侧 Cycles 与右侧 ASR 的分界" id="blend" type="range" min="0" max="1000" value="500"></div>
+</section>
+<div class="play"><button id="auto">▶ 播放</button><button id="prev">上一帧</button><button id="next">下一帧</button><input id="where" aria-label="当前帧" type="range" min="0"><span id="counter"></span><select id="rate" aria-label="播放帧率"><option value="2">2 帧/秒</option><option selected value="6">6 帧/秒</option><option value="12">12 帧/秒</option></select></div>
+<div id="strip" class="bar"></div>
+<div id="metrics" class="metrics"></div>
+<footer>误差是相对 Cycles 的线性 RGB 平均绝对误差，越低越好。嘴角和唇缘分别按局部区域统计。右图未用参考图补洞，口腔、牙舌和未覆盖的背景显示为暗区。叠图左侧为 Cycles，右侧为 ASR。<br>
+光照变化取自 m 和 a 的八组正面光照，基础颜色来自 P01 六个口型。端点正面原光为同条件复测。“其他切换”每组三帧，依次为 25%、50%、75%。方向键逐帧，空格播放。这里回放核查图，播放速度不代表引擎帧率。</footer>
+</main>
+<script>
+let old=false;
+const data=/*DATA*/, $=id=>document.getElementById(id);
+const label=['闭唇 m','张口 a','横展 i','圆唇 o','收唇 u','唇齿 f'];
+const groups={anchor:'六个端点',loop:'连续口型',extra:'其他切换',viewL:'机位 −24°',viewR:'机位 +27°',light:'仅换光',joint:'转角换光',moving:'联合运动',offgrid:'插值子帧',novelViewLight:'新角度复测',novelMotion:'新动作复测'};
+let list=[],index=0,timer=null,group='anchor',ready=0;
+function title(r){return label[r.start-12]+(r.fraction?' → '+label[r.end-12]+'　'+Number((r.fraction*100).toFixed(2))+'%':'')}
+function choose(k){
+ stop(); group=k;
+ $('version').disabled=k.startsWith('novel'); if ($('version').disabled)old=false;
+ list=data.filter(r=>k==='anchor'?r.split==='loop'&&r.fraction===0:r.split===k);
+ [...$('groups').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.key===k));
+ $('where').max=list.length-1;$('strip').replaceChildren();
+ list.forEach((r,i)=>{const el=document.createElement('button');el.title=title(r);el.setAttribute('aria-label',el.title);el.onclick=()=>jump(i);$('strip').append(el)});
+ show(0)
+}
+const urls=r=>[r.folder==='Run02'?r.name+'.png':'../'+r.folder+'/'+r.name+'.png',(old?'Score02':'/*SCORE*/')+'/'+r.name+'.png'];
+async function show(i){
+ index=(i+list.length)%list.length;
+ const r=old?list[index].original:list[index],seq=++ready,src=urls(r);
+ const imgs=src.map(s=>{let a=new Image();a.src=s;return a});
+ try{await Promise.all(imgs.map(im=>im.decode()))}catch(e){stop();$('caption').textContent='图像加载失败 '+r.name;return}
+ if(seq!==ready)return;
+ $('ref').src=$('topimg').src=$('refLink').href=src[0];$('out').src=$('base').src=$('outLink').href=src[1];
+ $('version').textContent=old?'查看六口型版':'查看双口型版';
+ $('variant').textContent=old?'ASR 常驻重建 · 仅 m、a':'ASR 常驻重建 · 六口型补色';
+ $('caption').textContent=title(r);$('pose').textContent='机位 '+r.yaw+'°　灯组 '+r.light+'°';
+ $('where').value=index;$('counter').textContent=(index+1)+' / '+list.length;
+ [...$('strip').children].forEach((el,n)=>el.setAttribute('aria-pressed',n===index));
+ $('metrics').innerHTML=[['口周误差',r.asr.skin],['唇缘误差',r.asr.edge],['嘴角误差',r.asr.corner],['普通着色误差',r.simple.skin],['顶点最大偏差',r.geom_max_mm]].map(([k,v],n)=>'<div><span>'+k+'</span><strong>'+v.toFixed(4)+(n===4?' mm':'')+'</strong></div>').join('');
+ urls(list[(index+1)%list.length]).forEach(s=>{const a=new Image();a.src=s})
+}
+function stop(){clearInterval(timer);timer=null;$('auto').textContent='▶ 播放'}
+function jump(i){stop();show(i)}
+function play(){if(timer)return stop();$('auto').textContent='Ⅱ 暂停';timer=setInterval(()=>show(index+1),1000/+$('rate').value)}
+Object.entries(groups).forEach(([k,n])=>{let b=document.createElement('button');b.textContent=n;b.dataset.key=k;b.onclick=()=>choose(k);$('groups').append(b)});
+$('where').oninput=e=>jump(+e.target.value);$('prev').onclick=()=>jump(index-1);$('next').onclick=()=>jump(index+1);$('auto').onclick=play;
+$('rate').onchange=()=>{if(timer){stop();play()}};
+$('version').onclick=()=>{stop();old=!old;show(index)};
+$('zoom').onclick=()=>{let on=$('stage').classList.toggle('zoom');$('zoom').textContent=on?'还原构图':'放大唇部'};
+$('slide').onclick=()=>{let on=$('stage').classList.toggle('sliding');$('slide').textContent=on?'并排查看':'拖动叠图'};
+$('blend').oninput=()=>{const x=$('blend').value/10;$('topimg').style.clipPath='inset(0 '+(100-x)+'% 0 0)';$('reveal').style.left=x+'%'};
+document.addEventListener('keydown',e=>{if(['INPUT','SELECT'].includes(e.target.tagName))return;if(e.key==='ArrowLeft')jump(index-1);if(e.key==='ArrowRight')jump(index+1);if(e.code==='Space'){e.preventDefault();play()}});
+$('blend').oninput();choose('anchor');
+</script>
+</html>

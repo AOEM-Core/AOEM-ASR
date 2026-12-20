@@ -1,0 +1,34 @@
+{
+  "exact": {
+    "minimum": 0.0,
+    "maximum": 1.0,
+    "unit_environment": 1.0,
+    "back_hemisphere": 0.0,
+    "at_terminator": 0.0,
+    "mae": 0.0
+  },
+  "p00": {
+    "minimum": -0.039583333328125,
+    "maximum": 1.0625,
+    "unit_environment": 1.0000000000312501,
+    "back_hemisphere": 1.562499955809482e-11,
+    "at_terminator": 0.09375,
+    "mae": 0.03067373331143594
+  },
+  "clamped_p00": {
+    "minimum": 0.0,
+    "maximum": 1.0,
+    "unit_environment": 1.0279300955392114,
+    "back_hemisphere": 0.030673733319248442,
+    "at_terminator": 0.09375,
+    "mae": 0.02231939053661461
+  },
+  "positive_cubic": {
+    "minimum": 0.0,
+    "maximum": 1.0,
+    "unit_environment": 1.000000000025,
+    "back_hemisphere": 0.06250000000625,
+    "at_terminator": 0.125,
+    "mae": 0.045084971876706834
+  }
+}

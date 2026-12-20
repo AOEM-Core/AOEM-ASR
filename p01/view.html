@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>芽的口周光照实验 · AOEM-ASR</title>
+<style>
+*{box-sizing:border-box}html{color-scheme:dark}body{margin:auto;max-width:1370px;padding:22px clamp(16px,3vw,40px) 60px;background:#111516;color:#f5f4ed;font:15px/1.55 "Segoe UI","Microsoft YaHei",sans-serif}header,.row,nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between;padding:0 0 14px;border-bottom:1px solid #364041;letter-spacing:.08em;font:600 13px Consolas,monospace}header b,em,output{color:#8de4c8;font-style:normal}h1{font-size:clamp(23px,3vw,34px);margin:22px 0 3px}h2{font-size:19px;margin:26px 0 12px}p,small,span{color:#b9c4c5}p{margin:6px 0 15px}button,select{font:inherit;color:inherit;border:1px solid #455355;background:#1f282b;border-radius:7px;padding:7px 15px;cursor:pointer}button:hover{border-color:#8de4c8}button[aria-pressed=true]{background:#90e0c6;color:#102921;border-color:#90e0c6}nav{margin-bottom:15px}#compare{margin-left:auto}.duo{display:grid;grid-template-columns:1fr 1fr;gap:14px}figure{position:relative;margin:0}figure img{display:block;border-radius:9px;width:100%;aspect-ratio:4/3}figcaption{position:absolute;top:10px;left:10px;background:#101819df;border-radius:5px;padding:4px 10px;font-size:14px}#split{max-width:880px;margin:auto;position:relative}#upper{position:absolute;inset:0;clip-path:inset(0 50% 0 0)}#split figure:first-child figcaption{left:auto;right:10px}#split figure:first-child{position:relative}#bar{position:absolute;height:100%;width:2px;background:white;left:50%;top:0;pointer-events:none}#swipe{width:100%;accent-color:#8de4c8;cursor:ew-resize}#metrics{font-variant-numeric:tabular-nums;border:solid #364041;border-width:1px 0;padding:15px 0;display:flex;justify-content:space-around;gap:12px;flex-wrap:wrap;margin:17px 0 10px}#metrics b{display:block;font-size:21px}#shelf{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin:15px 0}#shelf a{color:#eee;text-decoration:none}#shelf img{width:100%;border-radius:7px;display:block;margin-bottom:5px}#shelf a:hover img{outline:2px solid #90e0c6}a{color:#90e0c6}footer{font-size:13px;color:#9dacad;margin-top:25px}section{border-top:1px solid #364041;margin-top:24px}[hidden]{display:none!important}@media(max-width:760px){.duo{grid-template-columns:1fr}#shelf{grid-template-columns:repeat(2,1fr)}#compare{margin-left:0}#metrics{display:grid;grid-template-columns:1fr 1fr}}
+</style>
+<header><b>AOEM–ASR　/　P01</b><span>YA–001　·　D87　 /　 640 × 480</span></header>
+<h1>芽的口周光照对照</h1>
+<p>固定口型和相机，改变主光亮度。左图由 Cycles 独立渲染，右图由 AOEM 用主光 0% 和 200% 两组线性响应重建。</p>
+<nav><select id="pose" aria-label="口型"><option value="a">10_02　张口 a</option><option value="u">10_05　收唇 u</option></select>
+<button id="lo">主光 45%</button><button id="hi">主光 155%</button><button id="compare" aria-pressed="false">滑动对照</button></nav>
+<div id="pair" class="duo">
+<figure><a id="l" target="_blank"><img id="ref" alt="Cycles 参考"></a><figcaption>Cycles　参考</figcaption></figure>
+<figure><a id="r" target="_blank"><img id="model" alt="AOEM 重建"></a><figcaption>AOEM　重建</figcaption></figure>
+</div>
+<div id="single" hidden><div id="split">
+<figure><img id="back" alt="AOEM 重建"><figcaption>AOEM</figcaption></figure>
+<figure id="upper"><img id="front" alt="Cycles 参考"><figcaption>Cycles</figcaption></figure><div id="bar"></div></div>
+<input id="swipe" aria-label="对照分界" type="range" min="0" max="100" value="50"></div>
+<div id="metrics"><div><span>固定原光照 MAE</span><b id="fixed"></b></div><div><span>重建 MAE</span><b><output id="mae"></output></b></div><div><span>重建 RMSE</span><b id="rmse"></b></div><div><span>同姿态重复渲染 RMSE¹</span><b id="noise"></b></div></div>
+<small>线性 RGB · 头部网格可见区域 · 降噪后。¹ 重复渲染取主光 100%，只提供噪声量级参考。两图都通过 Blender AgX 显示。</small>
+<section><h2>原稿参考</h2><nav id="tabs"></nav><div id="shelf"></div><p id="note"></p></section>
+<footer>本机私有试验　/　256 samples　/　OptiX　/　线性 EXR 与 16 位 PNG　·　只验证主光强度变化，未验证跨姿态重建或实时帧率。</footer>
+<script>
+const data=__METRICS__, $=id=>document.getElementById(id);
+let key=155;
+function update(){
+const p=$('pose').value, name=p+'_key'+key+'.png', row=data[p]['key'+key];
+$('l').href=$('ref').src=$('front').src=name;
+$('r').href=$('model').src=$('back').src='Perf01/'+name;
+$('lo').setAttribute('aria-pressed',key===45);$('hi').setAttribute('aria-pressed',key===155);
+for(const [id,v] of Object.entries({fixed:row.frozen.mae,mae:row.transfer.mae,rmse:row.transfer.rmse,noise:data[p].noise}))$(id).textContent=v.toFixed(5);
+}
+$('pose').onchange=update;$('lo').onclick=()=>{key=45;update()};$('hi').onclick=()=>{key=155;update()};
+$('compare').onclick=()=>{$('pair').hidden=!$('pair').hidden;$('single').hidden=!$('pair').hidden;$('compare').setAttribute('aria-pressed',$('pair').hidden);$('compare').textContent=$('pair').hidden?'并排对照':'滑动对照'};
+$('swipe').oninput=()=>{$('bar').style.left=$('swipe').value+'%';$('upper').style.clipPath='inset(0 '+(100-$('swipe').value)+'% 0 0)'};
+const poses=[['m','闭唇 m'],['a','张口 a'],['i','横展 i'],['o','圆唇 o'],['u','收唇 u'],['f','唇齿 f']];
+const sets=[
+['原灯光',poses.map(([k,v])=>[k+'_base',v]),'六个已确认的原始口型。点图查看原尺寸。'],
+['侧光',poses.map(([k,v])=>[k+'_side',v]),'三盏太阳灯绕竖轴旋转 68°。注意收唇 u 唇缝中央的尖角，原始几何未改动。'],
+['张口 → 闭唇',['a_base','a_m_1','a_m_2','a_m_3','m_base'].map((n,i)=>[n,i*25+'%']),'使用 D87 已有的直达闭唇控制，展示五个位置。'],
+['留出机位',[['test_12','闭唇 m'],['test_13','张口 a'],['test_16','收唇 u']],'相机转 30°，灯组转 −117°。这些样本只供后续独立验证。'],
+['主光基准',[['a_key0','张口 · 0%'],['a_key200','张口 · 200%'],['u_key0','收唇 · 0%'],['u_key200','收唇 · 200%']],'光源方向、材质和机位保持不变，其他光源与世界光照开启。']];
+for(const [label,imgs,note] of sets){let b=document.createElement('button');b.textContent=label;b.onclick=()=>{for(let el of $('tabs').children)el.setAttribute('aria-pressed',el===b);$('shelf').replaceChildren();for(const [path,title] of imgs){let a=document.createElement('a'),im=new Image();im.alt=title;im.src=a.href=path+'.png';a.target='_blank';a.append(im,title);$('shelf').append(a)}$('note').textContent=note};$('tabs').append(b)}
+$('tabs').firstChild.click();update();
+</script></html>
