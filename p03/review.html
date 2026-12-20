@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AOEM-ASR · P03 口周实验</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101316;color:#f1f3f5;font:15px/1.6 "Microsoft YaHei UI",system-ui,sans-serif}
+main{width:min(1920px,96%);margin:26px auto}header,nav,.row,figcaption{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,figcaption{justify-content:space-between}h1{font-size:24px;margin:3px 0 14px}h2{font-size:19px;margin:.5em 0;font-weight:550}
+nav{gap:6px;padding:13px 0;border-block:1px solid #394148}
+button,select,a{color:inherit;background:#22282d;border:1px solid #424b53;border-radius:6px;cursor:pointer;font:inherit;padding:6px 12px;text-decoration:none}
+a{font-size:12px;padding:2px 8px}button:hover,a:hover,button.on{background:#204e43;border-color:#68d6b7}
+small,p{color:#bbc6cf}strong,.num{color:#7ce1c3}.num{font-variant-numeric:tabular-nums}
+#grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin:12px 0 20px}
+#grid.duo{grid-template-columns:repeat(2,minmax(0,1fr))}
+figure{margin:0}figcaption{margin-bottom:8px}.panel{aspect-ratio:4/3;background:#08090b;overflow:hidden;border-radius:8px}
+img{width:100%;height:100%;display:block;object-fit:contain;transform:scale(var(--zoom,1.43))}
+input{accent-color:#78dfbe;flex:1;min-width:12em}
+#strip{display:flex;gap:6px;overflow-x:auto;padding:10px 0 16px}#strip button{padding:3px 8px;min-width:42px;font-size:13px}
+#desc{color:#cad2da}#numbers{display:flex;gap:20px;flex-wrap:wrap;font-size:14px}
+#explain{padding:10px 0 2px;border-top:1px solid #394148;font-size:14px}#fail{color:#ffc6a8}
+@media(max-width:800px){#grid,#grid.duo{grid-template-columns:1fr}h1{font-size:20px}.row{gap:6px}}
+</style>
+<main>
+<header><h1><strong>AOEM-ASR</strong>　P03　口周光照与遮挡</h1><small>本机复核　·　D87　·　640 × 480　·　AgX</small></header>
+<nav id="groups"></nav>
+<div class="row"><h2 id="title"></h2><div id="desc"></div></div>
+<div class="row"><button id="play">▶ 播放</button><button id="prev">上一帧</button><input id="slider" type="range" min="0" step="1" aria-label="当前帧"><button id="next">下一帧</button><span class="num" id="pos"></span>
+<select id="zoom" aria-label="缩放"><option value="1.43">口周</option><option value="2.1">唇部细节</option><option value="1">完整画幅</option></select>
+<button id="glow">高光分量</button></div>
+<div id="grid"></div>
+<div id="numbers"></div><div id="fail" role="alert"></div>
+<div id="strip"></div>
+<div id="explain">
+<p id="hint"></p>
+<p>三列使用相同的视角和色彩管理。P02 可以转动灯组，主灯亮度固定，未绘制口腔内部。P03 按目标亮度重建。黑色画幅边缘是口周局部网格之外的区域，未包含毛发。可打开原图检查。</p>
+<p>误差为色彩管理前的线性 RGB 平均绝对误差，越低越好。口腔重合率按可见牙齿、舌头、牙龈和内壁的像素交并比计算。按 ← → 逐帧，空格播放。播放器展示离线回读结果，播放速度与 GPU 耗时无关。</p>
+</div>
+</main>
+<script>
+const rows=__DATA__;
+const tabs={motion:'六口型闭环',cross:'左右斜视',power:'主灯强度',view:'高光随视角',seal:'接近闭唇',azimuth:'灯组旋转一周',stress:'新光照与视角'}
+const $=id=>document.getElementById(id),words=['闭唇 m','张口 a','横展 i','圆唇 o','收唇 u','唇齿 f']
+let frames=[],idx=0,type='',timer=0,spec=false
+function stop(){clearInterval(timer);timer=0;$('play').textContent='▶ 播放'}
+function button(parent,label,click){let b=document.createElement('button');b.textContent=label;b.onclick=click;parent.append(b);return b}
+function choose(k,index=0){
+ stop();type=k;frames=rows.filter(r=>r.split===k);spec=false
+ $('slider').max=frames.length-1
+ $('glow').hidden=!frames[0].spec
+ for(let el of $('groups').children)el.classList.toggle('on',el.textContent===tabs[k])
+ $('strip').replaceChildren()
+ frames.forEach((r,i)=>button($('strip'),String(i+1).padStart(2,'0'),()=>{stop();show(i)}))
+ show(index)
+}
+function show(i){
+ idx=(i+frames.length)%frames.length
+ let r=frames[idx],root='../'+r.folder+'/',dest=root+r.test+'/',n=r.name
+ $('title').textContent=words[r.i-12]+(r.i===r.j?'':' → '+words[r.j-12]+'　'+(100*r.t).toFixed(2)+'%')
+ $('desc').textContent='视角 '+r.yaw.toFixed(1)+'°　灯组 '+r.phi.toFixed(1)+'°　主灯 × '+r.gain.toFixed(2)
+ $('slider').value=idx;$('pos').textContent=(idx+1)+' / '+frames.length
+ $('glow').textContent=spec?'返回彩色':'高光分量'
+ const cards=spec?[['Cycles　高光 ×18',dest+n+'_spec_ref.png'],['P03　高光 ×18',dest+n+'_spec.png']]:
+ [['Cycles　参考',root+n+'.png'],['P02　基线',dest+n+'_old.png'],['P03　常驻绘制',dest+n+'.png']]
+ let grid=$('grid');grid.classList.toggle('duo',spec)
+ if(grid.children.length!==cards.length){
+   grid.innerHTML=cards.map(()=>'<figure><figcaption><span></span><a target="_blank" rel="noopener">原图 ↗</a></figcaption><div class="panel"><img></div></figure>').join('')
+ }
+ $('fail').textContent=''
+ cards.forEach(([label,path],j)=>{let el=grid.children[j],img=el.querySelector('img')
+   el.querySelector('span').textContent=label;el.querySelector('a').href=path
+   img.alt=label;img.onerror=()=>{$('fail').textContent='图像未能加载 '+path};img.src=path
+ })
+ let metrics=[['口周误差 P02',r.p02_roi.toFixed(5)],['P03',r.p03_roi.toFixed(5)],['唇部误差',r.p03_lip.toFixed(5)],
+ ['高光误差',r.gloss.toFixed(5)],['口腔重合率',r.open_union?(100*r.open_intersection/r.open_union).toFixed(2)+'%':'完全闭合']]
+ $('numbers').innerHTML=metrics.map(([k,v])=>'<span>'+k+'　<b class="num">'+v+'</b></span>').join('')
+ $('hint').textContent=spec?'高光诊断仅展示唇区，线性值放大 18 倍后转为 AgX。参考为 Cycles 的直接和间接光泽分量乘以光泽颜色。两侧采用各自的唇部范围。':
+ ({motion:'沿 m → a → i → o → u → f → m 连续过渡。观察唇缘、牙齿和舌面在运动中的遮挡。',seal:'从闭唇到每个口型分别检查 1.56%、4.69%、10.94% 三个开度。可反向逐帧查看收尾。',stress:'冻结参数后重新渲染的 24 张参考。',azimuth:'固定口型与相机，只转动三盏灯，步长 30°。',power:'固定口型、相机和光向，只将主灯从关闭调到两倍。',view:'固定主灯和口型，只改变相机方位。点击高光分量查看细节。',cross:'六个口型分别看左右斜视，光向与亮度同时变化。'})[type]
+ let strip=$('strip'); for(let [j,el] of Array.from(strip.children).entries())el.classList.toggle('on',j===idx)
+ let active=strip.children[idx];strip.scrollLeft=active.offsetLeft-strip.offsetLeft-strip.clientWidth/2
+}
+for(let k of Object.keys(tabs))if(rows.some(r=>r.split===k))button($('groups'),tabs[k],()=>choose(k))
+$('play').onclick=()=>{if(timer)stop();else{timer=setInterval(()=>show(idx+1),type==='motion'?140:480);$('play').textContent='Ⅱ 暂停'}}
+$('slider').oninput=e=>{stop();show(+e.target.value)}
+$('prev').onclick=()=>{stop();show(idx-1)};$('next').onclick=()=>{stop();show(idx+1)}
+$('zoom').onchange=e=>document.documentElement.style.setProperty('--zoom',e.target.value)
+$('glow').onclick=()=>{spec=!spec;show(idx)}
+document.addEventListener('keydown',e=>{if(e.target.tagName==='SELECT')return
+ if(['ArrowLeft','ArrowRight',' '].includes(e.key)){e.preventDefault();$(e.key===' '?'play':e.key==='ArrowLeft'?'prev':'next').click()}})
+choose('motion',8)
+</script></html>
