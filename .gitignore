@@ -15,6 +15,7 @@ Archive/
 !/reports/P02.json
 !/reports/P03I-groups.json
 !/reports/P03J-groups.json
+!/reports/P03J-transfer.json
 !/reports/Ref01.json
 !/reports/constraints.json
 *.jsonl

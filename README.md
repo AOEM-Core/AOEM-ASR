@@ -4,6 +4,12 @@ AOEM-ASR 是一个代数结构化渲染研究项目。它研究固定三维角�
 
 **[P03 实验报告](reports/P03.md) · [P03 复测](p03/README.md) · [P02 实验报告](reports/P02.md) · [测量摘要](reports/P02.json) · [复测步骤](p02/README.md) · [研究计划](docs/plan.md) · [MIT](LICENSE)**
 
+## P03J　分段选型与自主迁移
+
+[主报告](reports/P03J.md) · [全部排名](reports/P03J-tables.md) · [K 权重复核](p03j/weights.md) · [面颊归因](p03j/transfer.md) · [公开复算](p03j/README.md)
+
+新盲测的六段中，条件评价器仅改选一次，平均遗憾由 P03I 的 1.8324 升至 2.2131 个基准百分点。保留原策略。相同 64 项候选预算下，自主迁移较从零搜索的光泽 MAE 在上、下面颊分别降低 21.43% 和 15.22%。两项实验都在离线完成，逐帧绘制路径保持不变。
+
 ## P03I　自动选型与快速换光复测
 
 [主报告](reports/P03I.md) · [逐项附表](reports/P03I-tables.md) · [公开数据](reports/P03I-groups.json) · [复算](p03i/README.md) · [历史排序偏置](p03i/graph.md) · [面颊迁移](p03i/region.md) · [CSD 接口](p03i/csd.md)
