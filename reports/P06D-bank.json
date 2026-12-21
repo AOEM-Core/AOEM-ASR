@@ -1,0 +1,187 @@
+{
+  "rules": [
+    {
+      "op": "abs",
+      "rhs": 0,
+      "if": [
+        [
+          "plus",
+          0
+        ]
+      ],
+      "type": "Float32",
+      "method": "cut enumeration + guards",
+      "proof": "Z3 UNSAT, RNE, signed zero distinct, NaN payload ignored",
+      "dependencies": [],
+      "source": "Cycles training cut",
+      "cost": null
+    },
+    {
+      "op": ">",
+      "rhs": true,
+      "if": [
+        [
+          "gt",
+          0,
+          1
+        ]
+      ],
+      "type": "Bool",
+      "method": "cut enumeration + guards",
+      "proof": "Z3 UNSAT, RNE, signed zero distinct, NaN payload ignored",
+      "dependencies": [],
+      "source": "Cycles training cut",
+      "cost": null
+    },
+    {
+      "op": "select",
+      "rhs": 1,
+      "if": [
+        [
+          "bool",
+          0,
+          true
+        ]
+      ],
+      "type": "Float32",
+      "method": "cut enumeration + guards",
+      "proof": "Z3 UNSAT, RNE, signed zero distinct, NaN payload ignored",
+      "dependencies": [],
+      "source": "Cycles training cut",
+      "cost": null
+    }
+  ],
+  "counterexamples": [
+    {
+      "op": "abs",
+      "rhs": 0,
+      "guard": [],
+      "witness": [
+        "-0.0"
+      ]
+    },
+    {
+      "op": "abs",
+      "rhs": 0,
+      "guard": [
+        [
+          "finite",
+          0
+        ]
+      ],
+      "witness": [
+        "-0.0"
+      ]
+    },
+    {
+      "op": "abs",
+      "rhs": 0,
+      "guard": [
+        [
+          "ge0",
+          0
+        ]
+      ],
+      "witness": [
+        "-0.0"
+      ]
+    },
+    {
+      "op": ">",
+      "rhs": true,
+      "guard": [],
+      "witness": [
+        "-1.51174652576446533203125*(2**-28)",
+        "1.07114517688751220703125*(2**-65)"
+      ]
+    },
+    {
+      "op": ">",
+      "rhs": true,
+      "guard": [
+        [
+          "finite",
+          0
+        ]
+      ],
+      "witness": [
+        "+0.0",
+        "0.000244140625*(2**-126)"
+      ]
+    },
+    {
+      "op": ">",
+      "rhs": true,
+      "guard": [
+        [
+          "positive",
+          0
+        ]
+      ],
+      "witness": [
+        "0.00000011920928955078125*(2**-126)",
+        "NaN"
+      ]
+    },
+    {
+      "op": ">",
+      "rhs": true,
+      "guard": [
+        [
+          "nonzero",
+          0
+        ]
+      ],
+      "witness": [
+        "-1.313831329345703125*(2**13)",
+        "1.155754566192626953125*(2**-10)"
+      ]
+    },
+    {
+      "op": ">",
+      "rhs": true,
+      "guard": [
+        [
+          "ge0",
+          0
+        ]
+      ],
+      "witness": [
+        "1*(2**-124)",
+        "NaN"
+      ]
+    },
+    {
+      "op": ">",
+      "rhs": true,
+      "guard": [
+        [
+          "plus",
+          0
+        ]
+      ],
+      "witness": [
+        "1*(2**9)",
+        "NaN"
+      ]
+    },
+    {
+      "op": "select",
+      "rhs": 1,
+      "guard": [],
+      "witness": [
+        "False",
+        "-oo",
+        "+0.0"
+      ]
+    }
+  ],
+  "duplicate": 0,
+  "trials": 92,
+  "ms": 130.2496999996947,
+  "before": 26,
+  "after": 22,
+  "format": "ASR-MRB-0.1",
+  "z3": "5.5.0",
+  "seed": 813
+}
