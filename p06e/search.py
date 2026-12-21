@@ -34,17 +34,17 @@ def terms_for(kind,j):
     grid=itertools.product(left,range(3)) if kind!='single' else itertools.product(range(10),[0])
     return [(b,a) if j else (a,b) for a,b in grid]
 
-def fit(X,y,p,terms,cost,sparse=False):
+def fit(X,y,p,terms,cost,sparse=False,ntrain=64):
     cost['columns']+=len(terms)
     M=matrix(X,terms)
     def solve(A):
         cost['fit']+=1
-        c,_,rank,_=np.linalg.lstsq(A[:64],y[:64]**p,rcond=None)
+        c,_,rank,_=np.linalg.lstsq(A[:ntrain],y[:ntrain]**p,rcond=None)
         if rank<len(c):raise ValueError('rank')
         return c
     c=solve(M)
     if sparse:
-        scale=abs(c)*np.linalg.norm(M[:64],axis=0)
+        scale=abs(c)*np.linalg.norm(M[:ntrain],axis=0)
         keep=scale>=max(scale)*1e-5
         if not keep.all():
             M=M[:,keep]
@@ -54,10 +54,10 @@ def fit(X,y,p,terms,cost,sparse=False):
     z=M@c
     if z.min()<=1e-12:raise ValueError('sign')
     with np.errstate(all='raise'):
-        e=abs(z[64:]**(1/p)/y[64:]-1)
+        e=abs(z[ntrain:]**(1/p)/y[ntrain:]-1)
     return dict(terms=terms,coeff=c.tolist(),power=p,dev=float(e.reshape(4,-1).mean(1).max()))
 
-def trial(X,y,pool,mode,history,axis):
+def trial(X,y,pool,mode,history,axis,ntrain=64):
     # Axis is only disclosed to deliberately disadvantaged D and E.
     start=time.perf_counter()
     counts=Counter(retrieval=0,bind=0,columns=0,fit=0,eval=0)
@@ -84,7 +84,7 @@ def trial(X,y,pool,mode,history,axis):
         try:
             terms=terms_for(kind,j)
             if kind=='parent':terms=[(0,k) if j else (k,0) for k in range(history['degree']+1)]
-            v=fit(X,y,p,terms,counts,mode not in ('single','poly','signed','B'))
+            v=fit(X,y,p,terms,counts,mode not in ('single','poly','signed','B'),ntrain)
             if best is None or v['dev']<best['dev']:best=dict(v,family=kind,slot=j)
             if first is None and best['dev']<EPS:first=sum(counts.values())
         except (ValueError,FloatingPointError):counts['invalid']+=1
