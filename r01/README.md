@@ -1,4 +1,4 @@
-# R01B · Independent Vulkan viewer
+# R01C · Independent Vulkan viewer
 
 Windows x64 research build. The viewer consumes a local trusted asset for the same Vulkan device UUID as the sealed AOEM table. No character data or compiled assets ship with this repository.
 
@@ -67,3 +67,14 @@ The [initial visible run](../reports/R01B-interrupted.json) completed normally b
 [Full timing summary](../reports/R01B2-timing.json) for 2f441dc, RTX 5090, native 1920 × 1080. A normal exit followed 1,800.996 s and 297,146 real-time frames. All 3,265 window samples satisfied the visibility, size and live-mode checks, with all actions covered. Mean throughput was 164.99 FPS, minimum 157 frames per full second. Interval P95 was 6.436 ms and GPU P95 was 2.910 ms. Ten intervals exceeded 16.67 ms with a maximum of 37.294 ms. This passes the stated percentile and sustained throughput gates, without guaranteeing every individual frame deadline.
 
 Measured scene, color and depth allocations together were 705.04 MiB (excludes driver and swapchain). The matching display and linear comparison in R01B uses the same shader and asset bytes. A fresh offline control probe rendered all 24 poses and observed changes for speech, blink, gaze, zoom, orbit and light controls. The maximum sRGB code difference when replaying the five plates was zero. This checks reference playback, not visual equivalence of the live renderer to Cycles.
+
+
+### R01C · Hair, skin and eyes
+
+The compiler samples every other scalp point plus endpoints. Its optional optical stream packs normalized strand progress, root-correlated variation, layer and per-curve variation into four bytes per retained point. The fourth component of the cornea metadata gives the point count. The compiler also integrates neutral hair density in a 3 mm grid with a 12 mm kernel scale and packs the resulting occlusion hint in the fractional portion of skin tags. This is an ambient approximation, not a per-frame voxel update. The render loop reuses the same GPU-resident buffer, 128-byte controls, AOEM table and Vulkan passes. Curve geometry varies with pose. Highlights respond to key and view direction.
+
+The skin filter now works before the sampled display transform. The shader uses a short diffusion approximation, light transmission at the ear and contact near exposed lids. The initial revision exposed the old flat dark fallback on downcast lower lids. The final version shades the 113-column lid strips from margin to outer edge. Iris response uses pose-interpolated displacements and two approximate reflected light cards. Screen-space mixing and radial profile sampling are approximations. Neither the card positions nor the skin response are a full light transport solution.
+
+Three [five-view series](../reports/R01C-quality.json) compare the same masks, cameras and Cycles references. Use --references alone, --references --validation and --references --confirm in fresh extraction folders. Use --check with the corresponding optional flag in fresh executable folders. Repeat using the prior bridge, shaders and matching B2 asset with the diagnostic camera definitions from 2f7cb26. Run inspect_frames.py and paired.py as above. review.py takes a new output directory then three groups of four paths each (reference, baseline, candidate, paired JSON). It only copies existing PNGs and writes an offline comparison page. No end-user or reference assets are published.
+
+The first two series were used in development. The last five were rendered after freezing 2f7cb26. The equal-view mean absolute display error dropped by 13.74% on those five, with 5.91% lower linear error. One exception is the downward-looking focus pose, whose display error increased 5.62% with dark lateral hair. The original front rectangles improved by 21.02% (hair), 22.86% (eyes) and 7.80% (skin) in display RGB. These are specific crop comparisons, not material segmentation or perceptual scores.
