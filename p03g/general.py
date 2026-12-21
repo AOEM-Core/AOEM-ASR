@@ -1,7 +1,9 @@
 """Domain-neutral scalar regression and JSON programs, using only NumPy."""
 import argparse
+from collections.abc import Mapping
 import importlib.util
 import json
+from numbers import Real
 from pathlib import Path
 
 import numpy as np
@@ -16,13 +18,25 @@ GRID = np.linspace(.25, 6, 24)
 PENALTY = .003
 
 
+def vector(values):
+    a = np.asarray(values)
+    if a.dtype.kind not in "iuf" or a.ndim != 1 or not a.size:
+        raise ValueError("expected a nonempty real vector")
+    a = a.astype(float, copy=False)
+    if not np.isfinite(a).all():
+        raise ValueError("expected finite values")
+    return a
+
+
 def inputs(data):
-    if not data:
+    if not isinstance(data, Mapping) or not data:
         raise ValueError("missing predictors")
-    arrays = {k: np.asarray(v, dtype=float) for k, v in data.items()}
-    n = len(next(iter(arrays.values())))
-    if not n or any(v.shape != (n,) or not np.all(np.isfinite(v)) for v in arrays.values()):
-        raise ValueError("predictors must be finite, nonempty, equally sized vectors")
+    if any(not isinstance(k, str) or not k for k in data):
+        raise ValueError("variable names must be nonempty strings")
+    # Fix the order of columns, family enumeration and tie breaks at the API boundary.
+    arrays = {k: vector(data[k]) for k in sorted(data)}
+    if len({a.size for a in arrays.values()}) != 1:
+        raise ValueError("predictors must be equally sized")
     return arrays
 
 
@@ -43,10 +57,59 @@ def expand(features, family, variable, alpha):
     return core.basis(feats)
 
 
+def term_key(tags):
+    """Normalize both legacy JSON lists and native tuple tags without mutating them."""
+    if not isinstance(tags, (list, tuple)) or len(tags) > 2:
+        raise ValueError("expected a constant, unary or binary term")
+    for tag in tags:
+        if (not isinstance(tag, (list, tuple)) or len(tag) != 2 or
+                not all(isinstance(s, str) and s for s in tag)):
+            raise ValueError("expected (transform, variable) tags")
+    return core.product_key(map(tuple, tags))
+
+
+def scalar(value):
+    if not isinstance(value, Real) or isinstance(value, bool):
+        raise ValueError("expected a real scalar")
+    try:
+        value = float(value)
+    except OverflowError as e:
+        raise ValueError("scalar out of range") from e
+    if not np.isfinite(value):
+        raise ValueError("expected a finite scalar")
+    return value
+
+
 def predict(program, features):
     """Evaluate a data-only program. Accept in-memory or JSON round-tripped records."""
-    terms = expand(inputs(features), program["family"], program["variable"], program["alpha"])
-    return sum(w * terms[tuple(map(tuple, t))] for w, t in program["terms"])
+    x = inputs(features)
+    if not isinstance(program, Mapping) or not {"family", "variable", "alpha", "terms"} <= program.keys():
+        raise ValueError("incomplete program")
+    family, name, alpha = program["family"], program["variable"], program["alpha"]
+    if family == "plain":
+        if name is not None or alpha is not None:
+            raise ValueError("plain programs have no transform")
+    else:
+        if not isinstance(name, str) or name not in x:
+            raise ValueError(f"missing transform variable {name!r}")
+        alpha = scalar(alpha)
+    entries = program["terms"]
+    if not isinstance(entries, (list, tuple)) or not entries:
+        raise ValueError("expected a nonempty term list")
+    try:
+        with np.errstate(over="raise", invalid="raise"):
+            terms = expand(x, family, name, alpha)
+            result = np.zeros_like(terms[()])
+            for entry in entries:
+                if not isinstance(entry, (list, tuple)) or len(entry) != 2:
+                    raise ValueError("expected a weight and a term")
+                key = term_key(entry[1])
+                if key not in terms:
+                    raise ValueError(f"missing variable or unsupported term {key!r}")
+                result += scalar(entry[0]) * terms[key]
+            return result
+    except FloatingPointError as e:
+        raise ValueError("non-finite prediction") from e
 
 
 def tune(loss):
@@ -63,23 +126,29 @@ def tune(loss):
     return float(min([GRID[i], (left+right)/2], key=lambda a: loss(a)[0]))
 
 
-def search(task):
-    """Fit on train only. Rank complete programs using grouped validation only."""
+def search(task, *, max_programs=None):
+    """Rank by grouped validation, optionally stopping after N distinct fitted programs."""
+    if max_programs is not None and (type(max_programs) is not int or max_programs < 1):
+        raise ValueError("max_programs must be a positive integer")
     train, dev = task["train"], task["validation"]
     x, xv = inputs(train["x"]), inputs(dev["x"])
-    y, yv = (np.asarray(d["y"], dtype=float) for d in (train, dev))
+    y, yv = (vector(d["y"]) for d in (train, dev))
     if x.keys() != xv.keys():
         raise ValueError("train and validation require the same variables")
     for xs, ys in ((x,y), (xv,yv)):
-        if ys.shape != next(iter(xs.values())).shape or not np.isfinite(ys).all():
+        if ys.shape != next(iter(xs.values())).shape:
             raise ValueError("invalid target")
     groups = np.asarray(dev["group"])
-    if groups.shape != yv.shape or len(np.unique(groups)) < 2:
+    if (groups.shape != yv.shape or groups.dtype.kind not in "biufUS" or
+            (groups.dtype.kind == "f" and not np.isfinite(groups).all()) or len(np.unique(groups)) < 2):
         raise ValueError("validation requires at least two groups")
     def grouped(yp):
         return np.array([[np.mean(abs(yv[groups==g]-yp[groups==g]))] for g in np.unique(groups)])
     ref = grouped(np.full_like(yv, y.mean()))
     programs = []
+    def ranked():
+        return sorted(programs, key=lambda p: (p["score"], p["length"]))
+
     fitted = set()
     families = [("plain", None)]
     families.extend((k, v) for v in x for k in ("periodic", "gaussian", "saturating"))
@@ -111,7 +180,9 @@ def search(task):
                               validation_mae=err.mean(), validation_worst=err.max(),
                               normalized=avg, leave_out=leave)
                 programs.append(record)
-    return sorted(programs, key=lambda p: (p["score"], p["length"]))
+                if len(programs) == max_programs:
+                    return ranked()
+    return ranked()
 
 
 if __name__ == "__main__":
