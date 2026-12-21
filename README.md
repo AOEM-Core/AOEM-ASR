@@ -4,6 +4,11 @@ AOEM-ASR 是一个代数结构化渲染研究项目。它研究固定三维角�
 
 **[P03 实验报告](reports/P03.md) · [P03 复测](p03/README.md) · [P02 实验报告](reports/P02.md) · [测量摘要](reports/P02.json) · [复测步骤](p02/README.md) · [研究计划](docs/plan.md) · [MIT](LICENSE)**
 
+## 源码引导的光学特化与整脸动态验证
+
+- [P06A–C](reports/P06ABC.md)　角膜 Fresnel 数学图从 26 个节点化简到 20 个。相较仅传入常量，未测得稳定的 GPU 加速。
+- [P05B](reports/P05B.md)　分区选型、眼球与眨眼、表面预计算对照、Win32 实际呈现及盲测失效记录。
+
 ## P03M、P04A 与 P05A
 
 - [多候选盲测](reports/P03M.md)　五项和十三项都覆盖八段最优，平均遗憾较原二选一降低 6.19%，最坏遗憾持平。

@@ -1,0 +1,95 @@
+{
+  "metadata": {
+    "version": "5.3.0",
+    "build": "02f0899d78e3",
+    "ior": 1.343000054359436
+  },
+  "source": {
+    "kernel/svm/fresnel.h": "f192af793248cfef0d99d85cbdec4ae3dc7930a898d1add7d4874f65cf288c3d",
+    "kernel/closure/bsdf_util.h": "ba6651bd7bba8dcea200a34828fab72a074885d542ecff634f0b67466bf0d421",
+    "kernel/svm/closure.h": "d27118eebe583b906f6d6140783b55a360536252005c15cfc54e7f0acdf9d75e",
+    "kernel/closure/bsdf_microfacet.h": "0f37c0f42f58555c059390cf6a7d6f13d13ab936b66d164323cd08e82936e615",
+    "kernel/integrator/shade_surface.h": "a7f42cee4a386a13206076d1a734f37a3003a1a3b0749b26d074478ebb9ea604",
+    "scene/shader_graph.cpp": null
+  },
+  "samples": 1048576,
+  "cpu": {
+    "dynamic": 0.0,
+    "literal": 0.0,
+    "fold": 0.0
+  },
+  "results": {
+    "dynamic": [
+      {
+        "bytes": 1152,
+        "max": 4.76837158203125e-07,
+        "mae": 2.1311693743086835e-08,
+        "gpu_us": [
+          11.36,
+          11.584
+        ],
+        "sha": "e6f63f75d094f88d61ffeaebf2de0c2a2e95eabbac7494033e8028a59fe60509"
+      },
+      {
+        "bytes": 1152,
+        "max": 4.76837158203125e-07,
+        "mae": 2.1311693743086835e-08,
+        "gpu_us": [
+          11.2,
+          11.392
+        ],
+        "sha": "e6f63f75d094f88d61ffeaebf2de0c2a2e95eabbac7494033e8028a59fe60509"
+      }
+    ],
+    "literal": [
+      {
+        "bytes": 1064,
+        "max": 4.76837158203125e-07,
+        "mae": 1.523302017858441e-08,
+        "gpu_us": [
+          11.072,
+          11.264
+        ],
+        "sha": "9beb17adecbf137e71809cdd274d04cdab8be17984ca7ce4945c7cb9ce95989a"
+      },
+      {
+        "bytes": 1064,
+        "max": 4.76837158203125e-07,
+        "mae": 1.523302017858441e-08,
+        "gpu_us": [
+          11.232,
+          11.424
+        ],
+        "sha": "9beb17adecbf137e71809cdd274d04cdab8be17984ca7ce4945c7cb9ce95989a"
+      }
+    ],
+    "fold": [
+      {
+        "bytes": 988,
+        "max": 4.76837158203125e-07,
+        "mae": 1.523302017858441e-08,
+        "gpu_us": [
+          11.072,
+          11.264
+        ],
+        "sha": "bc434750ebbd201c95f56c884f094a6485ecc9386e3b1521f3f3efe57f7623d7"
+      },
+      {
+        "bytes": 988,
+        "max": 4.76837158203125e-07,
+        "mae": 1.523302017858441e-08,
+        "gpu_us": [
+          11.232,
+          11.3104
+        ],
+        "sha": "bc434750ebbd201c95f56c884f094a6485ecc9386e3b1521f3f3efe57f7623d7"
+      }
+    ]
+  },
+  "nodes": {
+    "dynamic": 26,
+    "literal": 26,
+    "fold": 20
+  },
+  "scene_url": "https://raw.githubusercontent.com/blender/blender/02f0899d78e3/intern/cycles/scene/shader_graph.cpp"
+}
