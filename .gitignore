@@ -13,6 +13,7 @@ Delivery/
 Archive/
 *.json
 !/reports/P02.json
+!/reports/P03I-groups.json
 !/reports/Ref01.json
 !/reports/constraints.json
 *.jsonl
