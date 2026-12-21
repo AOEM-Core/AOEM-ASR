@@ -4,6 +4,12 @@ AOEM-ASR 是一个代数结构化渲染研究项目。它研究固定三维角�
 
 **[P03 实验报告](reports/P03.md) · [P03 复测](p03/README.md) · [P02 实验报告](reports/P02.md) · [测量摘要](reports/P02.json) · [复测步骤](p02/README.md) · [研究计划](docs/plan.md) · [MIT](LICENSE)**
 
+## P03M、P04A 与 P05A
+
+- [多候选盲测](reports/P03M.md)　五项和十三项都覆盖八段最优，平均遗憾较原二选一降低 6.19%，最坏遗憾持平。
+- [计算和绘制共享资源](p04/README.md)　同一 Vulkan 缓冲区实测一致。AOEM 输出仍需初始化主机中转。
+- [原生 1080p 整脸对照](reports/P05A.md)　比较六条着色路径。当前计时覆盖单头部离屏绘制，未包含头发和屏幕呈现。
+
 ## P03L　换光速度与改选成本
 
 [主报告](reports/P03L.md) · [冻结预选](reports/P03L-before.json) · [公开复算](p03l/README.md)

@@ -4,6 +4,14 @@ layout(push_constant) uniform Frame { vec4 state; vec4 view; vec4 sun; vec4 extr
 layout(location=0) out vec4 pixel;
 const vec3 lights[3]=vec3[3](vec3(-.424168,-.734138,.530210),vec3(.696816,-.687001,.206100),vec3(.364770,.607950,.705223));
 const vec3 color[3]=vec3[3](vec3(1,.935,.865),vec3(1,.925,.936),vec3(.91,.953,1));
+// HELPERS
+vec3 surface(int lut,int id,vec3 n,vec3 V,vec4 rot,float gain,float t){
+    int count=int(pc.sun.w),offset=lut+2056,key=offset+13*count;
+    int wet=key+9*count,views=wet+2*count,start=0,end=1,coeff=0;
+    vec4 r=vec4(pc.sun.z,0,0,0);
+    // RESPONSE
+    return rgb;
+}
 vec3 normal(vec4 p) {
     uint b=floatBitsToUint(p.w);
     return vec3(uvec3(b,b>>10,b>>20)&1023u)/511.-1.;
@@ -57,8 +65,12 @@ void main(){
     else if(mode==4) rgb=base.rgb+(gain-1.)*slope+angle*abs(pc.sun.y/28.)*(pc.sun.y>0?base.w:1.);
     else {
         vec3 refView=vec3(0,-1,0);
-        vec3 delta=shade(N,v,albedo,rot,mode==3?1.:gain,mode)-shade(N,refView,albedo,vec2(1,0),1.,mode);
-        rgb=base.rgb+delta+(mode==3?(gain-1.)*slope:vec3(0));
+        vec3 delta=shade(N,v,albedo,rot,(mode==3||mode==5)?1.:gain,mode)-shade(N,refView,albedo,vec2(1,0),1.,mode);
+        rgb=base.rgb+delta+((mode==3||mode==5)?(gain-1.)*slope:vec3(0));
+    }
+    if(mode==5 && data[i+2].w>0.){
+        vec3 transferred=surface(1028+17*n,int(data[i+1].w)-1,N,v,vec4(pc.view.xy,pc.view.zw),gain,t);
+        rgb=mix(rgb,transferred,data[i+2].w);
     }
     pixel=vec4(max(rgb,vec3(0)),1.);
 }

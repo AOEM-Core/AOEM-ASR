@@ -17,7 +17,7 @@ def schedule(mode):
             rows.append((f'a{len(rows)}',j,j,0,yaw,angle,41500+len(rows),'train',gain))
     for i in range(9):
         t=i/8
-        rows.append((f'b{i}',12,13,t,-9+18*t,21*np.cos(4*t),42500+i,'test',.96+.18*np.sin(6*t)))
+        rows.append((f'b{i}',12,13,t,10-19*t,-19*np.cos(4.5*t),47500+i,'test',.94+.19*np.cos(5*t)))
     return rows
 
 

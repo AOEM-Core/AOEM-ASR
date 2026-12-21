@@ -10,7 +10,7 @@
 <p>左右键逐帧，空格播放。点击“左右对照”切换重叠模式。画面来自同一 D87 模型，暂未纳入头发、透明角膜和发丝模拟。预览播放速度与实际 GPU 耗时无关。误差为线性 RGB 平均绝对误差。</p>
 <script>
 const d=PAYLOAD, $=id=>document.getElementById(id)
-const modes={local:'局部参数重拟合',exp:'指数光泽响应',diffuse:'漫反射子式',scratch:'从零拟合',physical:'Lambert + GGX'}
+const modes={exp:'指数光泽子式',local:'局部参数重拟合',full:'口周完整表面程序',diffuse:'漫反射子式',scratch:'从零拟合',physical:'Lambert + GGX'}
 for(const k in modes)$('mode').add(new Option(modes[k],k))
 let wipe=false,dir=1,timer
 function show(){

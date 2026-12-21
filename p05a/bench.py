@@ -3,10 +3,10 @@ import sys,time,ctypes as C,math
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from fit import *
-from player import Player
+from player import Player,params
 from evaluate import write_exr
 
-MODES=['physical','exp','diffuse','local','scratch']
+MODES=['physical','exp','diffuse','local','scratch','full']
 
 
 class Face(Player):
@@ -31,11 +31,16 @@ class Face(Player):
         self.count=self.copies=0
 
     def render(self,t,mode,pixels=None):
-        yaw=math.radians(-9+18*t)
-        angle=21*math.cos(4*t)
-        push=(C.c_float*16)(self.meta['N'],8*t,.96+.18*math.sin(6*t),mode,
-                            math.cos(yaw),math.sin(yaw),0,0,(angle%360)*256/360,angle)
-        if self.lib.frame_vk(push,64,0,self.meta['index_size']//4,None if pixels is None else pixels.ctypes.data):
+        yaw=math.radians(10-19*t)
+        angle=-19*math.cos(4.5*t)
+        gain=.94+.19*math.cos(5*t)
+        m=self.meta['transfer']
+        old,_=params(m,12,13,t,math.degrees(yaw),angle,gain)
+        push=(C.c_float*16)(self.meta['N'],8*t,gain,mode,
+                            math.cos(yaw),math.sin(yaw),old[10],old[11],old[15],angle,old[12],m["N"])
+        first=self.meta['closed'] if t>0 else 0
+        count=self.meta['index_size']//4-first if t>0 else self.meta['closed']
+        if self.lib.frame_vk(push,64,first,count,None if pixels is None else pixels.ctypes.data):
             raise RuntimeError(self.lib.error_text())
         self.count+=1
         self.copies+=pixels is not None
@@ -48,7 +53,7 @@ def stats(a):
 def timed(player):
     N=240
     wall=[]
-    modes=[*range(5),*reversed(range(5))]
+    modes=[*range(len(MODES)),*reversed(range(len(MODES)))]
     for mode in modes:
         batch=[]
         for j in range(-24,N):
@@ -78,6 +83,8 @@ def inspect(player,src,out):
         target=ref['Combined'][:,:,:3]
         index=ref['Object Index.X']
         mask=(index>0)
+        inside=mask.copy()
+        inside[1:-1,1:-1]=np.logical_and.reduce([mask[y:y+1078,x:x+1918] for x in range(3) for y in range(3)])
         skin=index==1
         z=ref['Position.Z']*1000
         x=abs(ref['Position.X']*1000-.5)
@@ -94,6 +101,7 @@ def inspect(player,src,out):
             e=rgb-target
             pixel=np.abs(e).mean(2)
             entry[k]={label:float(pixel[m].mean()) for label,m in regions.items()}
+            entry[k]['interior_missing']=int((inside&~hit).sum())
             entry[k]['missing']=int((mask&~hit).sum())
             entry[k]['iou']=float((mask&hit).sum()/(mask|hit).sum())
             if i:
@@ -118,4 +126,10 @@ def main(src,path,bin,out):
 
 if __name__=='__main__':
     if not __debug__:raise RuntimeError()
-    main(p3/sys.argv[1],x/sys.argv[2],x/sys.argv[3],checked_dir(p3/sys.argv[4]))
+    if sys.argv[1]=='memory':
+        with Face(x/sys.argv[2],x/sys.argv[3]) as player:
+            for j in range(3600):
+                player.render((1-math.cos(j*math.tau/240))*.5,5)
+                time.sleep(.003)
+    else:
+        main(p3/sys.argv[1],x/sys.argv[2],x/sys.argv[3],checked_dir(p3/sys.argv[4]))
