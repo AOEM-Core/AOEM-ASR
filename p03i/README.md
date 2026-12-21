@@ -8,6 +8,7 @@
 
 ```powershell
 python -I -B replay_i.py
+python -I -B replay_i_test.py
 python -I -B graph_i_test.py -v
 python -I -B risk_i_test.py -v
 python -I -B csd_api_test.py -v
@@ -20,6 +21,8 @@ python -I -B csd_api_test.py -v
 需 [P03H](../p03h/README.md) 的本地依赖、完整开发和盲测记录、以往程序及配置。保持 Python 断言开启。以下步骤只读复核，最后一条向标准输出写出公开附表。汇总脚本需要本地实验数据。
 
 ```powershell
+$env:OPENBLAS_NUM_THREADS = "1"
+$env:OMP_NUM_THREADS = "1"
 python -B region_i_check.py
 python -B region_i.py audit
 python -B audit_i.py
@@ -35,6 +38,8 @@ $pool = Join-Path $env:ASR_STUDIO_ROOT 'Scratch/YA-001/v009/ASR/P03/Compiler'
 $u = Join-Path $pool 'I01'
 New-Item -ItemType Directory $u -ErrorAction Stop
 python -B design_i.py "$u"
+$env:OPENBLAS_NUM_THREADS = "1"
+$env:OMP_NUM_THREADS = "1"
 python -B region_i.py prepare
 & $blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P ./cycles_i.py -- $env:ASR_STUDIO_ROOT
 python -B collect_i.py
@@ -55,3 +60,17 @@ python -B review_i.py
 ```
 
 选型只读取开发记录。两次缓存步骤也可以在对应的 Blender 写出计划后并行等待各自的 EXR。渲染、设备评价与计时依次进行。独立重载的计时段在诊断之前结束。质心插值的图像与页面均只保存在本机。完成后再执行上面的复核步骤。
+
+
+## 独立快速复测
+
+首轮 B、D 的指数与 field1 结果有分歧。复测沿用原开发锁、12 个自动候选、人工基准、风险阈值和主实验相同的七项指标。在看到主实验结果后预先规定四个全新独立种子，不新增选择轮次。E、F、G、H 各为一条 24 帧快速轨迹，保留全部结果。主指标为相对逐轨 13 项最佳的四轨平均遗憾，同时报告最差值、12 项遗憾和超线预警。预警按 E/F 和 G/H 两对分别比较，沿用两条轨迹的较坏值。此处只检验表面排名与预警，不增加计时或画面覆盖测试。
+
+完整首轮完成后，已有公开主实验统计的工作区可执行以下步骤。缓存也可在计划写出后与渲染并行启动。已有复测记录时只执行最后一步。
+
+```powershell
+& $blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P ./repeat_i.py -- $env:ASR_STUDIO_ROOT
+python -B score_repeat.py collect
+python -B score_repeat.py score
+python -B score_repeat.py audit
+```
