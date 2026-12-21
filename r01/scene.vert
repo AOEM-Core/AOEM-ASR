@@ -211,6 +211,12 @@ void main(){
         shade+=vec3(.075,.021,.009)*castLight*(.6*edge+trans)*(.28+.72*earZone);
         shade*=1.-.04*earZone*(1.-wrap);
         shade+=vec3(.033,.011,.009)*earZone*(.48+.52*wrap)*castLight;
+        // Approximate warm diffuse return under grazing light and hair occlusion.
+        float lateral=smoothstep(26.,56.,abs(rest.x))*smoothstep(-72.,-29.,rest.y);
+        float faceZone=smoothstep(712.,743.,rest.z)*(1.-smoothstep(790.,824.,rest.z));
+        float bounce=max(0.,old-wrap)*.06;
+        shade+=base*castLight*faceZone*(vec3(1.,.62,.52)*bounce+.021*(1.-smoothstep(748.,778.,rest.z))*(1.-smoothstep(.05,.37,length(key-key0))));
+        shade*=1.-vec3(.17,.22,.23)*lateral*faceZone*(1.-earZone);
         float rough=data[pc.hair.w+id/4u][id%4u];
         float nh=clamp(dot(N,halfDir),0.,1.);
         float lip=(1.-smoothstep(13.,22.,abs(rest.x)))*(1.-smoothstep(5.,10.,abs(rest.z-747.)))*(1.-smoothstep(-85.,-75.,rest.y));

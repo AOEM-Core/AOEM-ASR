@@ -16,3 +16,9 @@ Run both viewers with --check, --check --validation and --check --confirm in sep
 Four-crop linear MAE moved from .0302039 to .0295385. Across all 15 foreground unions display MAE moved from .0546470 to .0546537 and linear from .0796521 to .0794718. Eight views regressed on display, worst +0.69%. Keep the previous build for comparison. The cheek correction targets cool contamination in the neutral projection. Neck shading, reflection cards and reduced reflection in the laugh state remain approximations. Stronger lip highlights and a smile tint were tried and dropped after local regressions.
 
 Native probe exercised 24 poses, mouth, blink, gaze, orbit, zoom and lighting. Reference plate maximum code error was zero. These smoke checks do not establish long-run performance or visual parity.
+
+## Skin candidate against 74bbd46
+
+Reuse the Face executable and asset with both recompiled shaders. Add a wider skin-only diffusion lobe and approximate diffuse return and lateral attenuation in rest space. This remains screen-space shading. Extra upper sclera darkening and broader reflections were dropped after the eye crop regressed.
+
+Same protocol on reused cameras. Four face windows changed from .02404 to .02369 display and .02954 to .02893 linear. Side cheek .02186 to .00695, midface .00754 to .00716, lips .01219 to .01103 display. Eye .03074 to .03079 and open mouth view .02145 to .02155 regressed. Across 15 foreground unions display .05465377 to .05458021 and linear .07947178 to .07919172. Ten display improvements, five regressions. Startup smoke only.

@@ -39,7 +39,21 @@ void main(){
          accum+=tap.rgb*w;
          weights+=w;
       }
-      pixel.rgb=mix(pixel.rgb,accum/weights,vec3(.41,.22,.13));
+      // A second, wider red lobe. Reject non-skin taps and large color jumps.
+      if(c.a==3.&&avg.a==3.){
+         vec3 wide=c.rgb;
+         float total=1.;
+         for(int j=0;j<12;j++){
+            float angle=float(j)*2.39996;
+            vec2 offset=vec2(cos(angle),sin(angle))*sqrt(float(j)+1.);
+            vec4 s=fetch(p+ivec2(round(offset*clamp(2.3*pc.camera.z,1.,6.))));
+            float w=step(2.99,s.a)*(1.-smoothstep(.045,.25,length(s.rgb-c.rgb)));
+            wide+=w*s.rgb;
+            total+=w;
+         }
+         pixel.rgb=mix(pixel.rgb,accum/weights,vec3(.37,.22,.13));
+         pixel.rgb+=vec3(.16,.054,.024)*(wide/total-c.rgb);
+      }else pixel.rgb=mix(pixel.rgb,accum/weights,vec3(.41,.22,.13));
       if(c.a>3.01||avg.a>3.01){
          // Integrate the lid over the surrounding skin, excluding the cornea.
          vec3 sum=c.rgb;
