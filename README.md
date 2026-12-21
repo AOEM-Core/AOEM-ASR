@@ -4,6 +4,12 @@ AOEM-ASR 是一个代数结构化渲染研究项目。它研究固定三维角�
 
 **[P03 实验报告](reports/P03.md) · [P03 复测](p03/README.md) · [P02 实验报告](reports/P02.md) · [测量摘要](reports/P02.json) · [复测步骤](p02/README.md) · [研究计划](docs/plan.md) · [MIT](LICENSE)**
 
+## P03I　自动选型与快速换光复测
+
+[主报告](reports/P03I.md) · [逐项附表](reports/P03I-tables.md) · [公开数据](reports/P03I-groups.json) · [复算](p03i/README.md) · [历史排序偏置](p03i/graph.md) · [面颊迁移](p03i/region.md) · [CSD 接口](p03i/csd.md)
+
+搜索器在盲测前选定指数程序，未回退。首轮四轨的平均遗憾为 0.343 个基准百分点，低于同预算均值法的 0.591，但快速子组稍差。另取四条全新快速轨迹，平均遗憾为 0.493，均值法为 1.548。个别初相下仍有排名反转和预警误报。公开组统计支持独立复算，图像与原始资产留在本机。
+
 ## P03H　换光速度与选型泛化
 
 [主报告](reports/P03H.md) · [数值附表](reports/P03H-tables.md) · [复核](p03h/README.md) · [方向迁移](p03h/transfer.md) · [通用搜索](p03h/csd.md) · [历史重载](p03h/order.md)

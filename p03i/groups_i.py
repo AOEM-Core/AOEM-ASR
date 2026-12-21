@@ -14,7 +14,7 @@ def reduce_dev(r):
     return rows+[totals(dict(r['tracks'][s],gpu=r['gpu'])).tolist() for s in 'jk']
 
 
-def export(dev_only):
+def export(dev_only,rapid=False):
     locked = read(I/'lock.json')['policy']
     out = dict(format='asr.p03i.groups/1', lock=digest(I/'lock.json'), columns=LABELS,
                costs=locked['costs'], dev={n:reduce_dev(read(I/(n+'.json'))) for n in names},
@@ -34,10 +34,18 @@ def export(dev_only):
         assert s['alert']==locked['scores'][n]['alert']
     if res:
         assert res['all_alerts']==stats['result']['all_alerts']
+    if rapid:
+        from replication import summary
+        assert not dev_only
+        extra = read(I/'Rapid03I/scores.json')
+        assert extra['bind']==digest(I/'Rapid03I_bind.json')
+        assert read(I/'Rapid03I_bind.json')['lock']==out['lock']
+        assert summary(out,extra['rapid'])==extra['result']
+        out['rapid']=extra['rapid']
     print(json.dumps(out,allow_nan=False,indent=1))
 
 
 if __name__=='__main__':
     if not __debug__:
         raise RuntimeError('Assertions required')
-    export('--development' in sys.argv)
+    export('--development' in sys.argv, '--rapid' in sys.argv)
