@@ -44,6 +44,24 @@ colors[:n,:3]=data[1028:1028+4*n:4,:3]
 colors[n:more,:3]=[.51,.54,.61]
 colors[more:,:3]=[.505,.302,.26]
 colors[:,3]=ids
+def lid_color(start,num,k):
+    # First strip follows the wet margin. Other loops meet the surrounding face.
+    if '上睑' in k or '下睑' in k:
+        v=np.minimum(1.,(np.arange(num)//113)/36.)
+        upper='上睑' in k
+        x=np.abs((np.arange(num)%113)/56.-1.)
+        margin=(np.exp(-v*(8 if upper else 12))*(.94 if upper else .56))[:,None]
+        outer=np.array([.604,.363,.307]) if '上睑' in k else np.array([.637,.349,.292])
+        skin=outer*(1.+.07*np.exp(-((v-.42)/.29)**2)-.145*x**3)[:,None]
+        colors[start:start+num,:3]=skin*(1-margin)+np.array([.188,.065,.046])*margin
+    else:
+        colors[start:start+num,:3]=[.42,.192,.148]
+for start,num,k,group in objects:
+    if group==6:lid_color(start,num,k)
+idx=more
+for _,_,k in special:
+    lid_color(idx,len(life20[k]),k)
+    idx+=len(life20[k])
 alb=np.load(root/'cloth2/pigment.npy')
 face=base[next(k for k in base if k.startswith('V005'))]
 assert len(face)==len(alb)

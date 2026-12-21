@@ -142,6 +142,11 @@ int WINAPI wWinMain(HINSTANCE inst,HINSTANCE,LPWSTR args,int){
     float angle[]={-32,22,13,-54,145},phi[]={37,-42,51,-19,77};
     choose(expr[k]);previousKey=look;yaw=angle[k];light=phi[k];
  }
+ if(wcsstr(args,L"--confirm")){
+    int expr[]={8,20,22,14,12};
+    float angle[]={29,-10,-28,32,-123},phi[]={-33,35,-32,48,-65};
+    choose(expr[k]);previousKey=look;yaw=angle[k];light=phi[k];
+ }
  for(int a=0;a<2;a++){
  linearMode=a;render(0,frame.data());
  ofstream(to_string(k)+(a?".linear":".rgba"),ios::binary).write((char*)frame.data(),frame.size()*4);

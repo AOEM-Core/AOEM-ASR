@@ -25,6 +25,14 @@ float shadow(vec3 q){
  }
  return sum/9.;
 }
+vec2 gazeAt(int state,uint off,uint side){
+    if(state==6||state==8){
+        uint slot=state==6?2u:4u;
+        return (data[off+side+slot].xy-data[off+side].xy)*vec2(.75,.8);
+    }
+    if(state==9||state==10)return vec2(0.,state==9?2.9:-2.5);
+    return vec2(0.);
+}
 void main(){
  uint id=gl_VertexIndex;
  fabric=vec2(-1.);
@@ -200,6 +208,10 @@ void main(){
         shade+=castLight*spec;
         shade+=vec3(.105,.018,.009)*max(0.,-nd)*castLight*smoothstep(56.,77.,abs(rest.x));
     }
+    if(region==6){
+        mask=4.;
+        shade=base*vec3(.955,.90,.90)*(.72+.35*castLight*wrap*(.6+.4*vis));
+    }
     if(region==8){
         vec3 n=pc.draw.w==0u?N:shellNormal;
         vec3 localView=view;
@@ -208,22 +220,27 @@ void main(){
         // Remap back to the neutral iris patch. Preserve the moving pupil in object space.
         uint off=pc.geo.w+pc.geo.z;
         vec2 origin=data[off+uint(rest.x<0.)].xy;
-        float radius=length(rest.xz-origin+shift);
+        vec2 glance=mix(gazeAt(int(pc.pose.x),off,uint(rest.x<0.)),gazeAt(int(pc.pose.y),off,uint(rest.x<0.)),pc.pose.z);
+        float radius=length(rest.xz-origin+shift-glance);
         float u=clamp(4.*radius-.5,0.,71.);
         uint slot=off+6u+72u*uint(rest.x<0.)+uint(u);
         vec3 profile=mix(data[slot].rgb,data[slot+uint(u<71.)].rgb,fract(u));
+        float travel=smoothstep(0.,1.6,length(glance));
+        profile=mix(profile,vec3(.365,.299,.26),travel*smoothstep(7.1,8.7,radius));
         float F=.02143+.97857*pow(1.-clamp(dot(n,view),0.,1.),5.);
         vec3 pigment=mix(min(base,profile*1.6),profile,.52*(1.-smoothstep(5.,8.,radius)));
+        pigment=mix(pigment,profile,travel);
         vec3 halfV=halfDir;
         float glint=pow(clamp(dot(n,halfV),0.,1.),650.);
         // Offset the paired studio reflections by the reflected view and rotating key.
         vec2 window=rest.xz-data[off+uint(rest.x<0.)].zw;
+        window-=glance*.25;
         window-=vec2(6.1*view.x+3.4*(key.x-key0.x),6.1*view.z+3.4*(key.z-key0.z));
         vec2 card=abs(window)/vec2(.85,.55);
         float softbox=1.-smoothstep(.43,1.46,length(card));
         float fill=1.-smoothstep(.2,.62,length(window-vec2(2.5,.24)));
         pigment=mix(pigment,profile,.38)*vec3(.94,.95,.97);
-        pigment*=mix(.69,1.06,smoothstep(-1.2,1.,origin.y-rest.z));
+        pigment*=mix(.69,1.06,smoothstep(-1.2,1.,origin.y+glance.y-rest.z));
         pigment*=1.-.29*(1.-smoothstep(2.6,3.6,radius));
         shade=(1.-F)*pigment*(.70+.30*castLight)+F*(vec3(.14)+castLight*(glint*4.*vis+softbox*50.+fill*9.+1.55*exp(-.25*dot(window,window))));
     }

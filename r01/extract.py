@@ -132,6 +132,8 @@ else:
     views=[(12,0,0),(12,40,0),(3,-22,-26),(13,0,30),(12,180,0)]
     if '--validation' in sys.argv:
         views=[(6,-32,37),(16,22,-42),(22,13,51),(2,-54,-19),(12,145,77)]
+    if '--confirm' in sys.argv:
+        views=[(8,29,-33),(20,-10,35),(22,-28,-32),(14,32,48),(12,-123,-65)]
     for i,(shape,angle,phi) in enumerate(views):
         pose(shape)
         cam.location=center+Matrix.Rotation(math.radians(angle),3,'Z')@Vector((0,-1.6,0))

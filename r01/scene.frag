@@ -40,6 +40,27 @@ void main(){
          weights+=w;
       }
       pixel.rgb=mix(pixel.rgb,accum/weights,vec3(.41,.22,.13));
+      if(c.a>3.01||avg.a>3.01){
+         // Integrate the lid over the surrounding skin, excluding the cornea.
+         vec3 sum=c.rgb;
+         float weight=1.;
+         for(int i=0;i<16;i++){
+             vec2 offset=vec2(cos(2.4*i),sin(2.4*i))*sqrt(i+.5);
+             vec4 s=fetch(p+ivec2(round(offset*clamp(1.8*pc.camera.z,1.,4.))));
+             float w=step(2.98,s.a)*(1.-smoothstep(.12,.45,length(c.rgb-s.rgb)));
+             sum+=s.rgb*w;
+             weight+=w;
+         }
+         pixel.rgb=mix(pixel.rgb,sum/weight,.84);
+         // Short contact falloff next to the exposed cornea.
+         float contact=0.;
+         for(int j=1;j<=5;j++){
+             int dy=int(round(float(j)*pc.camera.z));
+             contact+=(1.-smoothstep(1.,2.,fetch(p+ivec2(0,dy)).a))*.11;
+             contact+=(1.-smoothstep(1.,2.,fetch(p-ivec2(0,dy)).a))*.068;
+         }
+         pixel.rgb*=1.-vec3(.68,.95,1.)*contact;
+      }
    }else if(abs(c.a-2.)<.9999||c.a<1.||abs(avg.a-1.)>.005){
       vec4 diag=fetch(p+ivec2(1,1))+fetch(p+ivec2(-1,1))+fetch(p+ivec2(1,-1))+fetch(p-ivec2(1,1));
       vec4 near=(diag+8.*avg+4.*c)/16.;
