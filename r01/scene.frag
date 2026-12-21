@@ -77,6 +77,10 @@ void main(){
    pixel.a=step(.5,c.a);
    return;
  }
+ if(fabric.x<-1.5){
+   pixel=vec4(color.rgb,(-2.-fabric.x)*(1.-smoothstep(.12,1.,abs(fabric.y))));
+   return;
+ }
  if(fabric.x>=0.){
    vec2 uv=fabric*2048.-.5;
    ivec2 p=ivec2(floor(uv));

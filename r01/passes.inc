@@ -14,7 +14,14 @@ auto stamp=[&](int i){vkCmdWriteTimestamp(cmd,VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_B
             if(ref||post)vkCmdDraw(cmd,3,1,0,0);
             else vkCmdDrawIndexed(cmd,count,1,first,0,0);
             if(!shadow&&!post)stamp(2);
-            if(!ref&&!post)vkCmdDrawIndexed(cmd,args[29],1,args[28],0,0);
+            if(!ref&&!post){
+                uint32_t fine=shadow?0:args[27];
+                vkCmdDrawIndexed(cmd,args[29]-fine,1,args[28]+fine,0,0);
+                if(fine){
+                    vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,finePipe);
+                    vkCmdDrawIndexed(cmd,fine,1,args[28],0,0);
+                }
+            }
             vkCmdEndRendering(cmd);
             if(!shadow&&!post)stamp(3);
             if(!post&&!ref){

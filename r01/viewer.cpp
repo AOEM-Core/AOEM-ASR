@@ -98,7 +98,7 @@ void render(double time,void* pixels=nullptr){
  {fmodf(fmodf(light,360)+360,360)*(256.f/360),intensity,elev,1},
  {rgb[palette][0],rgb[palette][1],rgb[palette][2],float(linearMode)},
  {h[20+i],h[20+j],h[1],h[17]},{hair(i),hair(j),h[1]+2*h[2],h[19]},
- {h[32],h[54],h[60],h[55+plate]},{strands,h[8]+h[9],h[15],h[63]}};
+ {h[32],h[54],h[60],reference?h[55+plate]:h[8]},{strands,h[8]+h[9],h[15],h[63]}};
  animMs=(secs()-start)*1000;
  if(frame_vk(&f,128,first,h[4+index],pixels))throw runtime_error(error_text());
 }

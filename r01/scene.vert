@@ -88,6 +88,11 @@ void main(){
     T=normalize(pointAt(j+uint((flags&2)!=0),scalp).xyz-pointAt(j-uint((flags&1)!=0),scalp).xyz);
     vec3 axis=cross(T,view);
     float radius=fract(v0.w)*(kind==0?mix(1.32,.94,smoothstep(.68,1.,fiber.x)):1.1);
+    if(kind!=0&&!depth){
+        float spread=max(radius,.235/pc.camera.z);
+        fabric=vec2(-2.-min(1.,radius/spread*(kind==2?2.25:1.32)),((id-pc.geo.z)&1u)==0u?-1.:1.);
+        radius=spread;
+    }
     p+=axis*inversesqrt(max(dot(axis,axis),.000001))*radius*(((id-pc.geo.z)&1u)==0u?-1.:1.);
  }
  vec3 q=p-vec3(.5,-18,777);
@@ -153,7 +158,7 @@ void main(){
         shade+=vec3(.019,.015,.014)*smoothstep(.58,.99,rim)*(.35+.65*end);
         shade+=vec3(.10,.083,.072)*pow(max(0.,1.-abs(flow+.08)),9.)*broad*castLight*root*sky;
     }
-    if(kind!=0)shade=kind==2?vec3(.128,.067,.045):vec3(.022,.012,.008);
+    if(kind!=0)shade=kind==2?vec3(.054,.026,.016):vec3(.022,.012,.008);
  }else{
     vec3 N=normalize(mix(unpackN(data[pc.geo.x+id].w),unpackN(data[pc.geo.y+id].w),pc.pose.z));
     vec4 al=data[pc.geo.w+id];
@@ -167,19 +172,24 @@ void main(){
     vec3 rest=data[pc.bank.x+id].xyz;
     float jaw=smoothstep(8.,24.,abs(rest.x));
     if(region==1){
+        // Neutral projection can include cool studio background at grazing angles.
+        // Correct before dynamic tint and interpolation, never on lit pixels.
+        float spill=smoothstep(.0,.06,base.b-base.g)*smoothstep(.20,.35,base.b)
+                    *smoothstep(17.,32.,abs(rest.x))*(1.-smoothstep(-28.,-10.,rest.y));
+        base=mix(base,vec3(.46,.269,.231),spill);
         float back=smoothstep(-37.,-4.,rest.y);
         base=mix(base,vec3(.51,.30,.247),back*.80);
     }
     if(region==2)base=vec3(.51,.421,.355);
-    if(region==3)base=vec3(.168,.039,.038);
+    if(region==3)base=vec3(.168,.039,.038)*(.69+.77*wrap);
     if(region==9){
         fabric=al.xy;
         base=vec3(.52,.55,.62);
     }
     if(region==10)base=mix(vec3(.57,.339,.29),vec3(.85,.86,.92),al.z);
     if(region==1){
-        float ear=smoothstep(62.,77.,abs(rest.x))*smoothstep(-32.,-10.,rest.y);
-        base=mix(base,al.rgb*vec3(1.,.62,.58)*(.44+.68*old),ear);
+        float ear=smoothstep(52.,71.,abs(rest.x))*smoothstep(-41.,-14.,rest.y);
+        base=mix(base,al.rgb*vec3(1.04,.71,.65)*(.43+.67*old),ear);
         base=mix(base,vec3(.52,.33,.29),1.-smoothstep(716.,731.,rest.z));
     }
     shade=base*(.62+.82*wrap*castLight*vis)/(.62+.82*old);
@@ -207,6 +217,14 @@ void main(){
         float spec=distribution(nh,rough)*(.009+.016*lip)*max(0.,nd)*vis;
         shade+=castLight*spec;
         shade+=vec3(.105,.018,.009)*max(0.,-nd)*castLight*smoothstep(56.,77.,abs(rest.x));
+    }
+    if(region==1||region==10){
+        // Shared submandibular shadow across the head and collar meshes.
+        float seam=smoothstep(-61.,-33.,rest.y)*(1.-smoothstep(0.,22.,rest.y))*(1.-smoothstep(730.,752.,rest.z))
+                   *(1.-smoothstep(42.,57.,abs(rest.x)))*smoothstep(681.,707.,rest.z);
+        float under=smoothstep(689.,740.,p.z);
+        vec3 neckLight=vec3(.52,.32,.28)*(.69+.31*castLight)*(.98-.47*under+.16*smoothstep(18.,48.,abs(rest.x)));
+        shade=mix(shade,neckLight,seam*.76);
     }
     if(region==6){
         mask=4.;
@@ -236,13 +254,17 @@ void main(){
         vec2 window=rest.xz-data[off+uint(rest.x<0.)].zw;
         window-=glance*.25;
         window-=vec2(6.1*view.x+3.4*(key.x-key0.x),6.1*view.z+3.4*(key.z-key0.z));
-        vec2 card=abs(window)/vec2(.85,.55);
+        vec2 card=abs(window)/vec2(.72,.51);
         float softbox=1.-smoothstep(.43,1.46,length(card));
         float fill=1.-smoothstep(.2,.62,length(window-vec2(2.5,.24)));
         pigment=mix(pigment,profile,.38)*vec3(.94,.95,.97);
-        pigment*=mix(.69,1.06,smoothstep(-1.2,1.,origin.y+glance.y-rest.z));
+        pigment*=mix(.43,1.03,smoothstep(-1.2,1.,origin.y+glance.y-rest.z));
         pigment*=1.-.29*(1.-smoothstep(2.6,3.6,radius));
-        shade=(1.-F)*pigment*(.70+.30*castLight)+F*(vec3(.14)+castLight*(glint*4.*vis+softbox*50.+fill*9.+1.55*exp(-.25*dot(window,window))));
+        vec2 band=(window-vec2(2.,-.1))/vec2(2.95,.84);
+        F=min(F,.035);
+        float lid=mix(float(pc.pose.x==3.),float(pc.pose.y==3.),pc.pose.z);
+        F*=1.-.79*lid;
+        shade=(1.-F)*pigment*(.70+.30*castLight)+F*(vec3(.14)+castLight*(glint*4.*vis+softbox*42.+fill*10.+3.35*exp(-dot(band,band))));
     }
  }
  color=vec4(shade*pc.light.w,mask);

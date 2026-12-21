@@ -17,6 +17,17 @@ def patch(a,b):
     global s
     assert s.count(a)==1,a
     s=s.replace(a,b)
+# Fine fibers composite over opaque geometry without destroying the diffusion tag.
+patch('VkPipeline pipe{};', 'VkPipeline pipe{},finePipe{};')
+create='VK(vkCreateGraphicsPipelines(d,VK_NULL_HANDLE,1,&pi,nullptr,&pipe));'
+patch(create,create+"""
+        zs.depthWriteEnable=VK_FALSE;
+        att.colorWriteMask=7;
+        att.blendEnable=VK_TRUE;
+        att.srcColorBlendFactor=VK_BLEND_FACTOR_SRC_ALPHA;
+        att.dstColorBlendFactor=VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+        VK(vkCreateGraphicsPipelines(d,VK_NULL_HANDLE,1,&pi,nullptr,&finePipe));""")
+patch('vkDestroyPipeline(d,pipe,nullptr);','vkDestroyPipeline(d,finePipe,nullptr);vkDestroyPipeline(d,pipe,nullptr);')
 pres=(root/'p05b/present.inc').read_text()
 pres=pres.replace('    if(!ok||caps.currentExtent.width!=size.width||caps.currentExtent.height!=size.height||','    client=caps.currentExtent;\n    if(!ok||').replace('ci.imageExtent=size','ci.imageExtent=client').replace('blit.srcOffsets[1]=blit.dstOffsets[1]={1920,1080,1};','blit.srcOffsets[1]={1920,1080,1};blit.dstOffsets[1]={int(client.width),int(client.height),1};').replace('VK_FILTER_NEAREST','VK_FILTER_LINEAR')
 s='#define NOMINMAX\n#define VK_USE_PLATFORM_WIN32_KHR\n'+s
