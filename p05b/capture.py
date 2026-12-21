@@ -13,6 +13,8 @@ base=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(base)
 
 def pose(c,j,k,t):
+    if j==12 and not t:
+        return ref.pose(c,12,12,0)
     if min(j,k)>=12:
         return ref.pose(c,j,k,t)
     ref.pose(c,12,12,0)
