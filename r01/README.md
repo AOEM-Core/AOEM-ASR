@@ -55,3 +55,8 @@ The compiler packs per-state corneal positions and normals in a versioned option
 Run `python -B r01/paired.py A_OUTPUT B_OUTPUT REF` after the two diagnostic runs. [Matching-mask results](../reports/R01B-paired.json) use the same foreground union for both candidates. The mean of the five display errors fell from 0.07203 to 0.06314 and linear errors from 0.08810 to 0.08581. These are development comparisons, not held-out scenes. Backlit hair is still a major difference.
 
 For a visible endurance test, start --soak without hiding the window in a fresh directory, wait for normal exit, then run analyze.py. The additional window_pass flag requires continuous sampled visible, non-minimized, full-resolution live rendering, all actions, all pose IDs, at least 60 frames in every full second and the duration and P95 gates. OS visibility does not certify unobstructed screen pixels or physical scanout. The test uses a steady clock and GPU timestamps, with no image capture.
+
+
+### Window workload isolation
+
+The [initial visible run](../reports/R01B-interrupted.json) completed normally but failed window_pass. There were 59 reference-mode samples and a 1932.9 ms frame interval with only 6.14 ms inside render. This localizes the largest gap outside render without identifying its exact cause. The repeat uses the same shaders and asset. Only --soak gates interaction, including the controls, modal help and system move command. Esc and close still stop the test. Normal interactive playback is independent. The analysis thresholds are unchanged.

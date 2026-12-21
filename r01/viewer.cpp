@@ -16,6 +16,7 @@ static_assert(sizeof(Frame)==128);
 uint32_t h[64];
 const wchar_t* names[]={L"平视",L"闭眼",L"微笑",L"大笑",L"惊讶",L"蹙眉",L"左视",L"平视",L"右视",L"上视",L"下视",L"闭眼",L"闭唇 M",L"张口 A",L"横展 I",L"圆唇 O",L"收唇 U",L"唇齿 F",L"倾听",L"疑惑",L"专注",L"害羞",L"困倦",L"回眸"};
 int look=12,previousKey=12,plate=0,palette=0;
+bool benchmark=false;
 bool reference=false,spin=false,blink=false,gaze=false,stop=false,linearMode=false;
 float yaw=0,pitch=0,zoom=1,pan=0,light=0,intensity=1,elev=.53021f;
 double change=0;
@@ -28,6 +29,13 @@ void preset(int k){
 }
 LRESULT CALLBACK events(HWND w,UINT msg,WPARAM key,LPARAM l){
  static int x,y;
+ // Keep the automated workload independent from interactive controls.
+ if(benchmark){
+    if(msg==WM_KEYDOWN&&key==VK_ESCAPE){stop=true;return 0;}
+    if(msg==WM_KEYDOWN||msg==WM_MOUSEWHEEL||msg==WM_MOUSEMOVE||
+        msg==WM_LBUTTONDOWN||msg==WM_MBUTTONDOWN||msg==WM_RBUTTONDOWN)return 0;
+    if(msg==WM_SYSCOMMAND&&((key&0xfff0)==SC_MOVE||(key&0xfff0)==SC_KEYMENU))return 0;
+ }
  switch(msg){
  case WM_CLOSE:stop=true;return 0;
  case WM_LBUTTONDOWN:case WM_RBUTTONDOWN:case WM_MBUTTONDOWN:
@@ -104,6 +112,7 @@ int WINAPI wWinMain(HINSTANCE inst,HINSTANCE,LPWSTR args,int){
  wchar_t path[4096];GetModuleFileNameW(nullptr,path,4096);
  filesystem::current_path(filesystem::path(path).parent_path());
  bool test=wcsstr(args,L"--check"),soak=wcsstr(args,L"--soak");
+ benchmark=soak;
  try{
  double start=secs();
  if(!test){
@@ -161,7 +170,7 @@ int WINAPI wWinMain(HINSTANCE inst,HINSTANCE,LPWSTR args,int){
  frames++;
  if(t-caption>.55){
  if(soak){GetClientRect(windowHandle,&clientRect); visibility<<t<<","<<IsWindowVisible(windowHandle)<<","<<IsIconic(windowHandle)<<","<<clientRect.right<<","<<clientRect.bottom<<","<<reference<<","<<action<<endl;}
- wchar_t title[512];swprintf_s(title,L"ASR   /   芽     %s   ·   %s    |    %.1f FPS     %.2f ms    GPU %.2f ms    %.0f MiB    |    F12 帮助   R 对照",reference?L"Cycles":L"Vulkan",names[look],frames/(t-caption),ms,gpu[0]+gpu[1]+gpu[2]+gpu[3]+gpu[4],double(stats[0]+stats[1]+stats[2])/1048576.);
+ wchar_t title[512];swprintf_s(title,L"ASR   /   芽     %s   ·   %s    |    %.1f FPS     %.2f ms    GPU %.2f ms    %.0f MiB    |    %s",soak?L"Vulkan 自动长测":reference?L"Cycles":L"Vulkan",names[look],frames/(t-caption),ms,gpu[0]+gpu[1]+gpu[2]+gpu[3]+gpu[4],double(stats[0]+stats[1]+stats[2])/1048576.,soak?L"Esc 停止测试":L"F12 帮助   R 对照");
  SetWindowTextW(windowHandle,title);frames=0;caption=t;log.flush();
  }
  }
