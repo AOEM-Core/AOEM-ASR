@@ -4,6 +4,12 @@ AOEM-ASR 是一个代数结构化渲染研究项目。它研究固定三维角�
 
 **[P03 实验报告](reports/P03.md) · [P03 复测](p03/README.md) · [P02 实验报告](reports/P02.md) · [测量摘要](reports/P02.json) · [复测步骤](p02/README.md) · [研究计划](docs/plan.md) · [MIT](LICENSE)**
 
+## P03K　相对误差预测与换光方向
+
+[主报告](reports/P03K.md) · [逐段结果](reports/P03K-tables.md) · [区域迁移](p03k/transfer.md) · [公开复算](p03k/README.md) · [CSD 跨机参考](p03k/csd/README.md)
+
+八段新盲测中，带拒绝的配对选择相对 P03I 降低平均遗憾 49.53%，高光涨跌预测命中 103/120。与 P03J 相比，漏报由 8 降到 2，误报由 5 增到 18。拒绝机制挡掉两次有益改选。预测仍在离线执行，常驻绘制每帧控制量 64 B，计时期间图像回读 0 B。
+
 ## P03J　分段选型与自主迁移
 
 [主报告](reports/P03J.md) · [全部排名](reports/P03J-tables.md) · [K 权重复核](p03j/weights.md) · [面颊归因](p03j/transfer.md) · [公开复算](p03j/README.md)
