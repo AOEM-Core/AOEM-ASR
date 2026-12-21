@@ -45,14 +45,15 @@ def audit(path):
            'material_and_tables':h[20]*16,'display_lut':49**3*16,
            'reference':1920*1080*4*5,'cloth':2048**2*4,'shared_scratch':1920*1080*16,'indices':indices.nbytes}
     if h[63]:
-        first,count,num,_=map(int,data[h[63]])
+        first,count,num,entries=map(int,data[h[63]])
         require(first+count<=m and count>0 and num==27)
-        require(h[60]-h[63]==1+num*count)
+        require(entries in (0,c) and h[60]-h[63]==1+num*count+(entries+3)//4)
         require((data[h[17]+first:h[17]+first+count,3]==8).all())
-        require(np.isfinite(data[h[63]+1:h[60],:3]).all())
+        require(np.isfinite(data[h[63]+1:h[63]+1+num*count,:3]).all())
+        sizes['hair_optics']=(entries+3)//4*16
         sizes['cornea']=(1+num*count)*16
     require(sum(sizes.values())==h[62])
-    skin=np.count_nonzero(data[h[17]:h[18],3]==1)
+    skin=np.count_nonzero(data[h[17]:h[18],3].astype(int)==1)
     require(skin==4*(h[20]-h[19])-1)
     r=data[h[19]:h[20]].ravel()[:skin]
     require(np.isfinite(r).all() and r.min()>=.3 and r.max()<=.95)

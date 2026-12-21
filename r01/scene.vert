@@ -10,15 +10,6 @@ vec3 unpackN(float x){
  uint b=floatBitsToUint(x);
  return vec3(uvec3(b,b>>10,b>>20)&1023u)/511.-1.;
 }
-vec3 lut(int n){return data[pc.bank.y+n].xyz;}
-vec3 displayRGB(vec3 c){
- vec3 p=48.*pow(clamp(c*.125,0.,1.),vec3(1./3.));
- ivec3 k=min(ivec3(p),ivec3(47));
- vec3 w=p-vec3(k);
- int a=k.z+49*k.y+2401*k.x;
- return mix(mix(mix(lut(a),lut(a+1),w.z),mix(lut(a+49),lut(a+50),w.z),w.y),
- mix(mix(lut(a+2401),lut(a+2402),w.z),mix(lut(a+2450),lut(a+2451),w.z),w.y),w.x);
-}
 vec4 pointAt(uint k,bool scalp){
  uvec2 offset=scalp?pc.hair.xy:pc.geo.xy;
  return mix(data[offset.x+k],data[offset.y+k],pc.pose.z);
@@ -74,13 +65,21 @@ void main(){
     if(x.z==0.||y.z==0.)p=x+y;
  }
  vec3 T=vec3(0);
+ vec4 fiber=vec4(.5,.5,0.,.5);
  int kind=0;
  if(strand){
+    if(scalp&&pc.draw.w!=0u){
+        uvec4 meta=uvec4(data[pc.draw.w]);
+        if(j<meta.w){
+            uint ptr=pc.draw.w+1u+meta.y*meta.z+j/4u;
+            fiber=unpackUnorm4x8(floatBitsToUint(data[ptr][j%4u]));
+        }
+    }
     int flags=int(v0.w);
     kind=flags/4;
     T=normalize(pointAt(j+uint((flags&2)!=0),scalp).xyz-pointAt(j-uint((flags&1)!=0),scalp).xyz);
     vec3 axis=cross(T,view);
-    float radius=fract(v0.w)*(kind==0?1.75:1.05);
+    float radius=fract(v0.w)*(kind==0?mix(1.32,.94,smoothstep(.68,1.,fiber.x)):1.1);
     p+=axis*inversesqrt(max(dot(axis,axis),.000001))*radius*(((id-pc.geo.z)&1u)==0u?-1.:1.);
  }
  vec3 q=p-vec3(.5,-18,777);
@@ -100,7 +99,7 @@ void main(){
  if(strand){
     vec3 h=halfDir;
     float glint=pow(max(0.,1.-pow(abs(dot(h,T)),2.)),25.);
-    float seed=fract(sin(float(int(j)/32)*12.3)*312.1);
+    float seed=fiber.w;
     float crown=smoothstep(-35.,145.,q.z);
     vec3 N=normalize(q-vec3(0,10,28));
     float broad=.32+.68*max(0.,dot(N,key));
@@ -122,8 +121,31 @@ void main(){
         shade+=castLight*vec3(.21,.15,.12)*through*(.17+.83*rim)*(.1+.9*sky)*(.20+.80*turn);
         shade+=vec3(.065,.053,.045)*streak*(.14+.86*sky)*(.08+.92*through);
         shade+=vec3(.07,.059,.052)*castLight*glint*broad*smoothstep(.74,.98,N.z);
+        int layer=int(round(fiber.z*255.));
+        float fine=layer>=4?1.:0.;
+        float deep=layer<2?1.:0.;
+        float root=smoothstep(.0,.19,fiber.x);
+        float end=smoothstep(.77,1.,fiber.x);
+        float occlusion=smoothstep(63.,108.,length(vec3(q.xy-vec2(0,19),.58*(q.z-45.))));
+        float flow=dot(T,halfDir);
+        float secondary=exp(-36.*pow(abs(flow-.15+.06*fiber.y),2.));
+        shade*=mix(.49,1.30,fiber.y)*(.68+.32*root)*(.84+.16*occlusion)*(1.-.48*deep);
+        shade+=vec3(.056,.046,.041)*secondary*castLight*broad*(.6+.4*fine)*root;
+        shade+=vec3(.032,.027,.024)*smoothstep(.4,1.,rim)*(.38+.62*end)*fine;
+        shade+=vec3(.014,.011,.009)*end;
+        float part=pow(max(0.,N.z),4.);
+        float inner=(1.-smoothstep(55.,121.,length(q.xy-vec2(0,20))))*(1.-sky);
+        shade*=mix(vec3(.74,.68,.65),vec3(1.),through);
+        shade*=1.-.54*inner;
+        shade*=1.-.32*part*(1.-through);
+        float overhead=smoothstep(.60,.98,N.z);
+        float bounce=smoothstep(-.15,.85,-dot(normalize(vec3(key.xy,.0)),N));
+        float skyTint=(.22+.78*rim*rim)*overhead+.28*bounce*sky;
+        shade+=vec3(.090,.072,.067)*skyTint*(.73+.54*fiber.y)*(.62+.38*root);
+        shade+=vec3(.019,.015,.014)*smoothstep(.58,.99,rim)*(.35+.65*end);
+        shade+=vec3(.10,.083,.072)*pow(max(0.,1.-abs(flow+.08)),9.)*broad*castLight*root*sky;
     }
-    if(kind!=0)shade=kind==2?vec3(.096,.048,.035):vec3(.022,.012,.008);
+    if(kind!=0)shade=kind==2?vec3(.128,.067,.045):vec3(.022,.012,.008);
  }else{
     vec3 N=normalize(mix(unpackN(data[pc.geo.x+id].w),unpackN(data[pc.geo.y+id].w),pc.pose.z));
     vec4 al=data[pc.geo.w+id];
@@ -146,7 +168,7 @@ void main(){
         fabric=al.xy;
         base=vec3(.52,.55,.62);
     }
-    if(region==10)base=mix(vec3(.52,.33,.29),vec3(.85,.86,.92),al.z);
+    if(region==10)base=mix(vec3(.57,.339,.29),vec3(.85,.86,.92),al.z);
     if(region==1){
         float ear=smoothstep(62.,77.,abs(rest.x))*smoothstep(-32.,-10.,rest.y);
         base=mix(base,al.rgb*vec3(1.,.62,.58)*(.44+.68*old),ear);
@@ -155,13 +177,22 @@ void main(){
     shade=base*(.62+.82*wrap*castLight*vis)/(.62+.82*old);
     if(region==9)shade=base*(.62+.53*wrap*castLight*vis);
     if(region==10||region==1){
-        float neck=region==10?1.:1.-smoothstep(719.,733.,rest.z);
-        float occlusion=1.-.22*smoothstep(689.,729.,p.z);
+        float neck=region==10?1.:1.-smoothstep(711.,729.,rest.z);
+        float occlusion=1.-.35*smoothstep(687.,727.,p.z);
         vec3 neckBase=region==10?base:vec3(.52,.33,.29);
         shade=mix(shade,neckBase*occlusion*(.72+.53*wrap*castLight*(.68+.32*vis)),neck);
     }
     if(region==1){
         mask=3.;
+        float cover=fract(al.w)*(1.-.94*smoothstep(65.,79.,abs(rest.x)));
+        shade*=1.-vec3(.74,.9,.95)*cover*smoothstep(0.,.47,cover);
+
+        float edge=pow(1.-clamp(dot(N,view),0.,1.),2.);
+        float earZone=smoothstep(62.,78.,abs(rest.x))*smoothstep(-37.,-9.,rest.y);
+        float trans=smoothstep(-.12,.80,-nd);
+        shade+=vec3(.075,.021,.009)*castLight*(.6*edge+trans)*(.28+.72*earZone);
+        shade*=1.-.04*earZone*(1.-wrap);
+        shade+=vec3(.033,.011,.009)*earZone*(.48+.52*wrap)*castLight;
         float rough=data[pc.hair.w+id/4u][id%4u];
         float nh=clamp(dot(N,halfDir),0.,1.);
         float lip=(1.-smoothstep(13.,22.,abs(rest.x)))*(1.-smoothstep(5.,10.,abs(rest.z-747.)))*(1.-smoothstep(-85.,-75.,rest.y));
@@ -184,9 +215,18 @@ void main(){
         float F=.02143+.97857*pow(1.-clamp(dot(n,view),0.,1.),5.);
         vec3 pigment=mix(min(base,profile*1.6),profile,.52*(1.-smoothstep(5.,8.,radius)));
         vec3 halfV=halfDir;
-        float glint=pow(clamp(dot(n,halfV),0.,1.),540.);
-        shade=(1.-F)*pigment*(.70+.30*castLight)+F*(vec3(.14)+castLight*glint*41.*vis);
+        float glint=pow(clamp(dot(n,halfV),0.,1.),650.);
+        // Offset the paired studio reflections by the reflected view and rotating key.
+        vec2 window=rest.xz-data[off+uint(rest.x<0.)].zw;
+        window-=vec2(6.1*view.x+3.4*(key.x-key0.x),6.1*view.z+3.4*(key.z-key0.z));
+        vec2 card=abs(window)/vec2(.85,.55);
+        float softbox=1.-smoothstep(.43,1.46,length(card));
+        float fill=1.-smoothstep(.2,.62,length(window-vec2(2.5,.24)));
+        pigment=mix(pigment,profile,.38)*vec3(.94,.95,.97);
+        pigment*=mix(.69,1.06,smoothstep(-1.2,1.,origin.y-rest.z));
+        pigment*=1.-.29*(1.-smoothstep(2.6,3.6,radius));
+        shade=(1.-F)*pigment*(.70+.30*castLight)+F*(vec3(.14)+castLight*(glint*4.*vis+softbox*50.+fill*9.+1.55*exp(-.25*dot(window,window))));
     }
  }
- color=vec4(pc.tint.w>0.?shade:displayRGB(shade*pc.light.w),mask);
+ color=vec4(shade*pc.light.w,mask);
 }

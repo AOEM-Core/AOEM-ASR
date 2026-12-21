@@ -12,6 +12,15 @@ vec3 sampleCloth(ivec2 p){
  int i=(p.x&2047)+2048*(p.y&2047);
  return unpackUnorm4x8(floatBitsToUint(data[pc.draw.z+i/4][i%4])).rgb;
 }
+vec3 lut(int n){return data[pc.bank.y+n].xyz;}
+vec3 displayRGB(vec3 c){
+ vec3 p=48.*pow(clamp(c*.125,0.,1.),vec3(1./3.));
+ ivec3 k=min(ivec3(p),ivec3(47));
+ vec3 w=p-vec3(k);
+ int a=k.z+49*k.y+2401*k.x;
+ return mix(mix(mix(lut(a),lut(a+1),w.z),mix(lut(a+49),lut(a+50),w.z),w.y),
+ mix(mix(lut(a+2401),lut(a+2402),w.z),mix(lut(a+2450),lut(a+2451),w.z),w.y),w.x);
+}
 void main(){
  if(pc.pose.w==3.){
    ivec2 p=ivec2(gl_FragCoord.xy);
@@ -31,10 +40,19 @@ void main(){
          weights+=w;
       }
       pixel.rgb=mix(pixel.rgb,accum/weights,vec3(.41,.22,.13));
-   }else if(abs(c.a-2.)<.025||c.a<1.){
+   }else if(abs(c.a-2.)<.9999||c.a<1.||abs(avg.a-1.)>.005){
       vec4 diag=fetch(p+ivec2(1,1))+fetch(p+ivec2(-1,1))+fetch(p+ivec2(1,-1))+fetch(p-ivec2(1,1));
-      pixel=mix(pixel,(diag+8.*avg+4.*c)/16.,.86);
+      vec4 near=(diag+8.*avg+4.*c)/16.;
+      vec4 far=vec4(0.);
+      for(int i=-2;i<=2;i++){
+         far+=fetch(p+ivec2(i,-2))+fetch(p+ivec2(i,2));
+         if(abs(i)<2)far+=fetch(p+ivec2(-2,i))+fetch(p+ivec2(2,i));
+      }
+      float hair=1.-smoothstep(2.5,3.,c.a);
+      float a=mix(.32,.45,hair);
+      pixel=mix(pixel,mix(near,far/16.,a),mix(.42,1.,hair));
    }
+   if(pc.tint.w==0.)pixel.rgb=displayRGB(pixel.rgb);
    pixel.a=step(.5,c.a);
    return;
  }

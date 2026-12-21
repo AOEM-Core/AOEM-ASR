@@ -39,7 +39,7 @@ a=s.index('        transition(rgb,')
 b=s.index('        vkCmdPushConstants',a)
 c=s.index('        if(pixels)',b)
 before=s[a:b]
-before=before.replace('ca.loadOp=', 'if(!shadow){ca.clearValue.color={{.687f,.68f,.8f,0.f}};if(args[15])ca.clearValue.color={{.8829268f,.76249206f,1.4144852f,0.f}};}ca.loadOp=')
+before=before.replace('ca.loadOp=', 'if(!shadow){ca.clearValue.color={{.8829268f,.76249206f,1.4144852f,0.f}};}ca.loadOp=')
 s=s[:a]+(here/'passes.inc').read_text().replace('// setup attachments',before)+s[c:]
 patch('        submit();\n        if(pixels)', '''        if(windowHandle)copyToWindow();
         stamp(5);submit();

@@ -61,12 +61,33 @@ for name in wardrobe:
     start=end
 cloth=np.load(root/'cloth2/cloth.npy')
 assert cloth.shape==(2048,2048,4)
+def hair_cover():
+    # Root-space strand density in millimetres. Only the vertex samples survive packing.
+    origin=np.array([-144.,-144.,624.])
+    scale=3.
+    grid=np.zeros((100,100,116),'f')
+    for name in hair:
+        p=base[name]
+        cell=np.rint((p[:,:3]-origin)/scale).astype(int)
+        np.add.at(grid,tuple(cell.T),p[:,3])
+    for axis in range(3):
+        grid=np.apply_along_axis(lambda a:np.convolve(a,np.exp(-.5*(np.arange(-14,15)/4.)**2),'same'),axis,grid)
+    p=np.clip((face[:,:3]-origin)/scale,0,np.array(grid.shape)-2.)
+    i=p.astype(int)
+    frac=p-i
+    value=np.zeros(len(p))
+    for shift in np.ndindex(2,2,2):
+        value+=grid[tuple((i+shift).T)]*np.prod(np.where(shift,frac,1.-frac),axis=1)
+    print('density quantiles',np.percentile(value,[0,10,25,50,90,100]))
+    return value
+density=hair_cover()
+colors[:len(face),3]+=.8*density/(density+250.)
 def packed(arr):
     p=arr[:,:3]
     v=np.rint((np.clip(arr[:,3:],-1,1)+1)*511).astype('I')
     return np.column_stack([p,(v[:,0]|v[:,1]<<10|v[:,2]<<20).view('f')])
 def ribbon(keys,stride,first):
-    allidx=[];sign=[];links=[];at=0
+    optical=[];allidx=[];sign=[];links=[];at=0
     for k in keys:
         sizes=base['#'+k]
         end=sizes.cumsum()-1
@@ -75,6 +96,14 @@ def ribbon(keys,stride,first):
         keep=((pick-np.repeat(start,sizes))%stride)==0
         keep[end]=True
         chosen=pick[keep]
+        if keys is hair:
+            # Store root-relative arc phase and coherent lock variation once across all poses.
+            u=(chosen-np.repeat(start,sizes)[keep])/np.maximum(1,np.repeat(sizes,sizes)[keep]-1)
+            root=base[k][start,:3]
+            phase=root@np.array([.43,.29,-.18])
+            bundle=.54+.27*np.sin(phase)+.18*np.sin(2.39*phase)
+            optical.append(np.column_stack([u,np.repeat(bundle,sizes)[keep],
+                np.full(len(u),hair.index(k)/255),np.repeat((np.arange(len(sizes))*.618034)%1,sizes)[keep]]))
         allidx.append((k,chosen))
         left=chosen!=np.repeat(start,sizes)[keep]
         right=chosen!=np.repeat(end,sizes)[keep]
@@ -88,9 +117,10 @@ def ribbon(keys,stride,first):
         a=np.concatenate([db[k][idx] for k,idx in allidx])
         a[:,3]=np.concatenate(sign)+np.clip(a[:,3],.0003,.4)
         return a
+    if optical:points.meta=np.rint(255*np.vstack(optical)).astype("uint8")
     return at,indices,points
 L,lidx,lp=ribbon(lashes,1,M)
-H,hidx,hp=ribbon(hair,3,M+2*L)
+H,hidx,hp=ribbon(hair,2,M+2*L)
 tris=[]
 for openM in [False,True]:
     f=tri[m['closed']//3:] if openM else tri[:m['closed']//3]
@@ -153,8 +183,9 @@ with dest.open('xb') as file:
     for i in range(5):
         write(55+i,np.asarray(Image.open(refs/f'{i}.png').convert('RGBA')))
     write(15,np.rint(np.clip(cloth,0,1)*255).astype('uint8'))
-    write(63,np.array([first,count,27,0],dtype='<f4'))
+    write(63,np.array([first,count,27,H],dtype='<f4'))
     file.write(np.vstack(shells).tobytes())
+    file.write(np.pad(hp.meta,((0,(-H)%4),(0,0))).tobytes())
     write(60,np.zeros((1080,1920,4),'f'))
     write(61,np.concatenate([*tris,lidx,hidx]))
     header[62]=file.tell()

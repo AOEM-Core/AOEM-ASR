@@ -129,7 +129,10 @@ else:
     center=Vector((.0005,-.018,.777))
     lights=[o for o in s.objects if o.type=='LIGHT' and not o.hide_render]
     original=[o.matrix_world.copy() for o in lights]
-    for i,(shape,angle,phi) in enumerate([(12,0,0),(12,40,0),(3,-22,-26),(13,0,30),(12,180,0)]):
+    views=[(12,0,0),(12,40,0),(3,-22,-26),(13,0,30),(12,180,0)]
+    if '--validation' in sys.argv:
+        views=[(6,-32,37),(16,22,-42),(22,13,51),(2,-54,-19),(12,145,77)]
+    for i,(shape,angle,phi) in enumerate(views):
         pose(shape)
         cam.location=center+Matrix.Rotation(math.radians(angle),3,'Z')@Vector((0,-1.6,0))
         cam.rotation_euler=(center-cam.location).to_track_quat('-Z','Y').to_euler()
