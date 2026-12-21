@@ -60,3 +60,10 @@ For a visible endurance test, start --soak without hiding the window in a fresh 
 ### Window workload isolation
 
 The [initial visible run](../reports/R01B-interrupted.json) completed normally but failed window_pass. There were 59 reference-mode samples and a 1932.9 ms frame interval with only 6.14 ms inside render. This localizes the largest gap outside render without identifying its exact cause. The repeat uses the same shaders and asset. Only --soak gates interaction, including the controls, modal help and system move command. Esc and close still stop the test. Normal interactive playback is independent. The analysis thresholds are unchanged.
+
+
+### R01B2 verified repeat
+
+[Full timing summary](../reports/R01B2-timing.json) for 2f441dc, RTX 5090, native 1920 × 1080. A normal exit followed 1,800.996 s and 297,146 real-time frames. All 3,265 window samples satisfied the visibility, size and live-mode checks, with all actions covered. Mean throughput was 164.99 FPS, minimum 157 frames per full second. Interval P95 was 6.436 ms and GPU P95 was 2.910 ms. Ten intervals exceeded 16.67 ms with a maximum of 37.294 ms. This passes the stated percentile and sustained throughput gates, without guaranteeing every individual frame deadline.
+
+Measured scene, color and depth allocations together were 705.04 MiB (excludes driver and swapchain). The matching display and linear comparison in R01B uses the same shader and asset bytes. A fresh offline control probe rendered all 24 poses and observed changes for speech, blink, gaze, zoom, orbit and light controls. The maximum sRGB code difference when replaying the five plates was zero. This checks reference playback, not visual equivalence of the live renderer to Cycles.
