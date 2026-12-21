@@ -1,0 +1,17 @@
+#version 450
+// One independent angular table per workgroup. Read all packed data before writing.
+layout(local_size_x=128) in;
+layout(set=0,binding=0,std430) buffer Scene { uint word[]; };
+shared uint tmp[1024];
+void main(){
+    uint row=LUT_WORD+gl_WorkGroupID.x*2056u;
+    uint i=gl_LocalInvocationID.x;
+    for(uint k=i;k<1024;k+=128) tmp[k]=word[row+k];
+    memoryBarrierBuffer();
+    barrier();
+    for(uint k=i;k<1028;k+=128){
+        uint pair=tmp[k%1024];
+        word[row+2*k]=pair<<16;
+        word[row+2*k+1]=pair&0xffff0000u;
+    }
+}
