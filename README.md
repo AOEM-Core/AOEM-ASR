@@ -4,6 +4,12 @@ AOEM-ASR 是一个代数结构化渲染研究项目。它研究固定三维角�
 
 **[P03 实验报告](reports/P03.md) · [P03 复测](p03/README.md) · [P02 实验报告](reports/P02.md) · [测量摘要](reports/P02.json) · [复测步骤](p02/README.md) · [研究计划](docs/plan.md) · [MIT](LICENSE)**
 
+## P03L　换光速度与改选成本
+
+[主报告](reports/P03L.md) · [冻结预选](reports/P03L-before.json) · [公开复算](p03l/README.md)
+
+四对新相位中，exp 与 field1 的排序命中 8/8，覆盖变化方向命中 7/8。与 K 带拒绝相比，平均遗憾下降 17.95%，收益集中在一段中速轨迹。快速段与最坏遗憾持平，成本拒绝未触发。第 2、5 段的全局最优程序超出二选一范围。
+
 ## P03K　相对误差预测与换光方向
 
 [主报告](reports/P03K.md) · [逐段结果](reports/P03K-tables.md) · [区域迁移](p03k/transfer.md) · [公开复算](p03k/README.md) · [CSD 跨机参考](p03k/csd/README.md)

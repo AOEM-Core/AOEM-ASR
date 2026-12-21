@@ -58,6 +58,15 @@ def audit(d,held):
     for label,picks in [('exp',['exp']*8),('speed',['exp','field1']*4),('main',d['picks'])]:
         diff=[100*(row[names.index(n)]-min(row)) for row,n in zip(expected,picks,strict=True)]
         print(label,'paired means',np.round(np.mean(np.reshape(diff,(4,2)),1),5))
+    rows=d['policy']['rows']
+    limit=max(d['policy']['domain'])
+    far=np.array([p['radius']>limit for p in rows])
+    delta=expected[:,3]-expected[:,1]
+    ok=np.sign([p['gap'] for p in rows])==np.sign(delta)
+    print('distance diagnostic',limit,'outside',sum(far),sum(far&ok),'inside',sum(~far),sum(~far&ok))
+    for key,est in [('K',[p['parts'][5] for p in d['pred']]),('L',[p['coverage'] for p in rows])]:
+        cover=np.array([parts(h)[5] for h in held])
+        print(key,'coverage estimate vs actual pp',np.round(100*np.column_stack([est,cover]),4))
     for z in ZONES:
         old=report('K-transfer')[z]['64']
         new=report('L-transfer')[z]['64']
