@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>高光变化与配对选型 · P03K</title>
+<style>
+:root{color-scheme:dark;font:15px/1.55 system-ui,sans-serif;color:#ebf1f0;background:#101619;--accent:#89ead1;--muted:#a7bfc0;--warn:#ffbc89;font-variant-numeric:tabular-nums}
+*{box-sizing:border-box}
+main{width:min(1440px,95%);margin:24px auto 40px}
+header,nav,.line,section,figcaption{display:flex;justify-content:space-between;align-items:center;gap:12px}
+header{align-items:end}h1,h2,p,figure{margin:0}h1{font-size:clamp(22px,2.2vw,31px)}h2{font-size:17px}
+small,p{color:var(--muted)}strong,.chosen{color:var(--accent)}.miss,#alert{color:var(--warn)}
+nav{gap:7px;margin:16px 0;flex-wrap:wrap}nav button{flex:1;min-width:102px;text-align:left}nav span{display:block;font-size:13px}
+button,select{font:inherit;color:inherit;padding:6px 11px;border:1px solid #38494c;border-radius:7px;background:#1b262a;cursor:pointer}
+button:hover,select:hover{border-color:var(--accent)}button[aria-pressed=true],#play{background:var(--accent);color:#10221d}
+nav button[aria-pressed=true] .miss{color:#662f10}
+.line{flex-wrap:wrap;margin:12px 0}
+figure{min-width:0;flex:1}figure div{border-radius:10px;overflow:hidden;background:#1a2224}
+figcaption{height:46px}figcaption span{color:var(--muted)}
+img{display:block;width:100%;aspect-ratio:4/3;transform:scale(1.55);transform-origin:50% 50%}.full img{transform:none}
+input{flex:1;min-width:110px;accent-color:var(--accent)}
+#frame{font-size:14px}
+.scroll{overflow:auto}
+#trend{display:grid;grid-template-columns:70px repeat(15,minmax(38px,1fr));min-width:690px;gap:5px;align-items:center}
+#trend span,#trend small{display:block;line-height:1.55;text-align:center}
+#trend button{padding:2px 0 4px}#trend button.miss{border-color:#c88f61}
+#trend button[aria-pressed=true] small{color:#214b42}#trend button span{font-size:17px}
+table{width:100%;min-width:640px;border-collapse:collapse;text-align:right}
+td,th{border-bottom:1px solid #2c383e;padding:7px}th{font-weight:500;color:var(--muted)}td:first-child,th:first-child{text-align:left}
+details{margin:18px 0}summary{cursor:pointer;font-weight:600}
+#note{font-size:14px;line-height:1.75}
+@media(max-width:825px){section,header{display:block}figure{max-width:490px;margin:auto}main{margin-top:15px}nav button{min-width:22%;padding:7px}.line{gap:7px}}
+@media(max-width:440px){nav button{min-width:42%}#seek{order:4;min-width:100%}}
+</style>
+<main>
+<header>
+<div><small>AOEM-ASR　/　P03K　·　独立盲测</small><h1>换光时，两条公式谁更准？</h1></div>
+<p id="summary"></p>
+</header>
+<nav id="segments" aria-label="盲测片段"></nav>
+<div class="line"><strong id="choice"></strong><span id="gap"></span></div>
+<div class="line"><span id="delta"></span><p>差值为 field1 减 exp，正值表示指数误差更小。单位为基准百分点。</p></div>
+<section>
+<figure><figcaption>Cycles 参考<small>128 采样</small></figcaption><div><img alt="Cycles 参考图"></div></figure>
+<figure><figcaption><strong id="chosen"></strong><span id="left"></span></figcaption><div><img alt="预选程序"></div></figure>
+<figure><figcaption><select aria-label="选择对照程序" id="other"></select><span id="right"></span></figcaption><div><img alt="对照程序"></div></figure>
+</section>
+<div class="line">
+<button id="play">播放本段</button><button id="prev">上一帧</button><button id="next">下一帧</button>
+<input id="seek" type="range" aria-label="当前帧" min="0" max="15" value="0"><button id="zoom">全幅 / 局部</button>
+</div>
+<p id="frame"></p>
+<div class="line"><h2>高光亮度 P95 的变化方向</h2><span id="hits"></span></div>
+<div class="scroll"><div id="trend"><div><small>到达帧</small><span>预测</span><span>实测</span></div></div></div>
+<div class="line"><p>点选各列跳至对应帧。↑ 变亮　↓ 变暗　→ 持平　<span class="miss">橙色边框表示方向错误</span></p><span id="step"></span></div>
+<details open><summary>风险预警与全部程序排名</summary>
+<div class="line"><span id="alert"></span><p>按本段实测综合分从低到高排列</p></div>
+<div class="scroll"><table><thead><tr><th>程序</th><th>实测综合分</th><th>预警核对</th><th>距最佳（基准百分点）</th></tr></thead><tbody id="rows"></tbody></table></div>
+</details>
+<p id="note">每段只选一次。画面采用 4× MSAA 与质心插值。表中综合分使用单采样光泽、亮区变化误差与冻结设备计时，人工为 1，严格超过 1.03 视为失效。黑色区域超出口周裁片。左右键逐帧查看，空格播放或暂停。</p>
+</main>
+<script>
+const d=PAYLOAD
+const $=id=>document.getElementById(id),imgs=document.querySelectorAll('figure img')
+const label=n=>({exp:'指数 exp',p03:'人工 P03'}[n]||n)
+const signed=x=>(x>0?'+':'')+x.toFixed(4)
+const arrow=n=>['↓','→','↑'][n+1]
+const hit=(r,j)=>r.direction[j]===r.truth[j]
+const hits=r=>r.truth.filter((s,j)=>hit(r,j)).length
+let seg=0,f=0,timer
+$('summary').textContent='8 段 · 每段 16 帧　高光方向命中 '+d.segments.reduce((a,r)=>a+hits(r),0)+' / 120'
+const buttons=d.segments.map((r,i)=>{
+ const b=document.createElement('button')
+ b.innerHTML='<b>0'+(i+1)+'　'+([0,4].includes(i)?'中速':'快速')+'</b><span>'+r.pick+' · '+hits(r)+'/15</span>'
+ b.onclick=()=>choose(i)
+ $('segments').append(b)
+ return b
+})
+const steps=Array.from({length:15},(_,i)=>{
+ const b=document.createElement('button')
+ b.onclick=()=>show(i+1)
+ $('trend').append(b)
+ return b
+})
+function choose(i){
+ seg=i
+ buttons.forEach((b,j)=>b.setAttribute('aria-pressed',i===j))
+ const r=d.segments[i],n=r.pick,v=r.scores[r.winner]
+ $('other').innerHTML=d.programs.filter(k=>k!==n).map(k=>'<option value="'+k+'">'+label(k)+'</option>').join('')
+ $('other').value=n==='exp'?'field1':'exp'
+ $('choice').textContent='配对首选 '+label(r.raw)+(r.reject?'　·　证据不足，保留 P03I':'　·　采纳')+'　·　事后最佳 '+label(r.winner)
+ $('gap').textContent='本段选择遗憾 '+r.regret.toFixed(4)+' 个基准百分点'
+ $('delta').textContent='预测差 '+signed(r.pred)+'　实测差 '+signed(r.actual)
+ $('alert').textContent='误报 '+(r.fp.join('、')||'无')+'　　漏报 '+(r.fn.join('、')||'无')
+ $('chosen').textContent='预选　'+label(n)
+ $('hits').textContent='本段命中 '+hits(r)+' / 15'
+ steps.forEach((b,j)=>{
+   b.className=hit(r,j)?'':'miss'
+   b.innerHTML='<small>'+(j+2)+'</small><span>'+arrow(r.direction[j])+'</span><span>'+arrow(r.truth[j])+'</span>'
+   b.setAttribute('aria-label','第 '+(j+2)+' 帧，预测 '+arrow(r.direction[j])+'，实测 '+arrow(r.truth[j]))
+ })
+ $('rows').innerHTML=Object.keys(r.scores).sort((a,b)=>r.scores[a]-r.scores[b]).map(k=>{
+   const s=r.scores[k],flag=r.fp.includes(k)?'误报':r.fn.includes(k)?'漏报':k==='p03'?'—':s>1.03?'命中':'正确排除'
+   return '<tr class="'+(k===n?'chosen':'')+'">'+[label(k),s.toFixed(6),flag,((s-v)*100).toFixed(4)].map(x=>'<td>'+x+'</td>').join('')+'</tr>'
+ }).join('')
+ show(f)
+}
+function show(t){
+ f=(16+t)%16
+ const r=d.segments[seg],n=r.pick,b=$('other').value
+ const [id,j,k,u,y,l,,,g]=d.tasks[seg*16+f],letters='maiouf'
+ const paths=['','Show03K/'+n+'_','Show03K/'+b+'_']
+ paths.forEach((p,i)=>imgs[i].src=p+id+'.png')
+ $('seek').value=f
+ $('left').textContent=r.scores[n].toFixed(5)
+ $('right').textContent=r.scores[b].toFixed(5)
+ $('frame').textContent=(f+1)+' / 16　'+letters[j-12]+' → '+letters[k-12]+'　'+(u*100).toFixed(1)+'%　相机 '+y.toFixed(1)+'°　灯组 '+l.toFixed(1)+'°　主灯 ×'+g.toFixed(2)
+ steps.forEach((b,j)=>b.setAttribute('aria-pressed',f===j+1))
+ $('step').textContent=f?'当前变化　预测 '+arrow(r.direction[f-1])+'　实测 '+arrow(r.truth[f-1]):'首帧无前一帧可比较'
+}
+$('prev').onclick=()=>show(f-1)
+$('next').onclick=()=>show(f+1)
+$('seek').oninput=e=>show(+e.target.value)
+$('other').onchange=()=>show(f)
+$('zoom').onclick=()=>document.body.classList.toggle('full')
+$('play').onclick=()=>{
+ if(timer){clearInterval(timer);timer=null}else timer=setInterval(()=>show(f+1),480)
+ $('play').textContent=timer?'暂停':'播放本段'
+}
+document.addEventListener('keydown',e=>{
+ if(['INPUT','SELECT','BUTTON','SUMMARY'].includes(e.target.tagName))return
+ if(e.key===' '){e.preventDefault();$('play').click()}
+ if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();show(f+(e.key==='ArrowLeft'?-1:1))}
+})
+choose(0)
+</script>
+</html>
