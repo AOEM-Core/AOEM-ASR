@@ -1,6 +1,7 @@
 """Offline integrity checks, independent from selection, rendering and packaging."""
 from blind_i import validate, quality, summarize
-from common_i import *
+from common_i import (np, read, digest, disk_hashes, names, I, SRC, DEV, BLIND, G, p3,
+                      validate_frames, TRACKS, gpu)
 from capture_i import planned
 from select_i import policy, costs, inputs, RULES
 from design_i import design
