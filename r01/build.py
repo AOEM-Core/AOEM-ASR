@@ -64,4 +64,4 @@ for stage in ('vert','frag'):
     subprocess.run(['glslc','--target-env=vulkan1.3','-O','scene.'+stage,'-o',stage+'.spv'],cwd=out,check=True)
     subprocess.run(['spirv-val','--target-env','vulkan1.3',stage+'.spv'],cwd=out,check=True)
 sdk=Path(os.environ['VULKAN_SDK'])
-subprocess.run(['cl.exe','/nologo','/std:c++17','/utf-8','/MT','/O2','/EHsc','/I'+str(sdk/'Include'),'/I'+str(out),str(here/'viewer.cpp'),'/Fe:ASR-Viewer.exe','/link','/SUBSYSTEM:WINDOWS',str(sdk/'Lib/vulkan-1.lib'),'user32.lib','gdi32.lib'],cwd=out,check=True)
+subprocess.run(['cl.exe','/nologo','/std:c++17','/utf-8','/MT','/O2','/EHsc','/I'+str(sdk/'Include'),'/I'+str(out),str(here/('probe.cpp' if '--probe' in sys.argv else 'viewer.cpp')),'/Fe:'+('probe.exe' if '--probe' in sys.argv else 'ASR-Viewer.exe'),'/link',('/SUBSYSTEM:CONSOLE' if '--probe' in sys.argv else '/SUBSYSTEM:WINDOWS'),str(sdk/'Lib/vulkan-1.lib'),'user32.lib','gdi32.lib'],cwd=out,check=True)
