@@ -1,0 +1,63 @@
+{
+  "bytes": {
+    "header": 256,
+    "geometry_and_brow_lash": 233683056,
+    "scalp": 114908640,
+    "material_and_tables": 9917056,
+    "display_lut": 1882384,
+    "reference": 41472000,
+    "cloth": 16777216,
+    "shared_scratch": 33177600,
+    "indices": 66586080
+  },
+  "scalp_curves": 68398,
+  "brow_lash_curves": 1724,
+  "missing_references": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "precision": {
+    "samples": 597254,
+    "observed_range": [
+      0.4095263183116913,
+      0.9066181182861328
+    ],
+    "current": {
+      "p99": 7.056240658065395e-07,
+      "maximum": 1.4905267508913411e-05
+    },
+    "factored": {
+      "p99": 2.743091370716044e-07,
+      "maximum": 5.21469967429411e-07
+    },
+    "half_storage": {
+      "p99": 0.0015996883108317437,
+      "maximum": 0.001731502963117748
+    }
+  }
+}
