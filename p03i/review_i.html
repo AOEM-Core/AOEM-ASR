@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>P03I · 换光速度与口周高光</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#e6efee;background:#10181c;font:15px/1.52 system-ui;font-variant-numeric:tabular-nums}
+main{width:min(1510px,94%);margin:28px auto 50px}.line,header,nav,section{display:flex;align-items:center;justify-content:space-between;gap:14px}
+h1{font-size:clamp(20px,2.5vw,34px);letter-spacing:.04em;margin:5px 0}small,p{color:#adc2c7}small{letter-spacing:.08em}p{margin:9px 0}
+aside{margin:17px 0 10px;border:1px solid #39525c;border-radius:9px;padding:12px 15px}
+figure{margin:0;min-width:0;flex:1}figcaption{height:48px;font-weight:600}
+figure div{overflow:hidden;border-radius:9px;background:#000}img{display:block;width:100%;transform:scale(1.6);transform-origin:50% 52%}.wide img{transform:none}
+button,select{font:inherit;padding:7px 12px;border:1px solid #395461;background:#203039;color:inherit;border-radius:6px;cursor:pointer}
+button:hover,select:hover{border-color:#7ad8c2}button.active,#play{background:#86dfc9;color:#112324}
+nav,.line{flex-wrap:wrap}nav{margin-top:16px}input{flex:1;min-width:130px;accent-color:#86dfc9}
+.mint,#first{color:#86dfc9}.sand,#second{color:#ffc591}#status{font-size:14px}svg{width:100%;height:92px;background:#17232a;border-radius:7px;cursor:pointer}
+table{border-collapse:collapse;width:100%;white-space:nowrap}td,th{border-bottom:1px solid #2b4149;text-align:right;padding:9px}th{color:#a7bec4;font-weight:500}td:first-child,th:first-child{text-align:left}
+.scroll{overflow:auto}h2{font-size:18px;margin:20px 0 5px}#watch{color:#ffcf9a}
+@media(max-width:820px){header,section{display:block}aside{font-size:13px}main{margin-top:12px}figure{margin:0 auto;max-width:540px}nav{gap:6px}button,select{padding:6px}}
+</style>
+<main>
+<header><div><small>AOEM-ASR　/　P03I　·　独立轨迹</small><h1>换光速度与口周高光</h1></div>
+<div class="line"><select id="arc" aria-label="轨迹"><option value="0">A　相位一　中速</option><option value="1">B　相位一　快速</option><option value="2">C　相位二　中速</option><option value="3">D　相位二　快速</option></select>
+<button id="pair">切换同相位速度</button></div></header>
+<aside class="line"><span id="policy"></span><span id="watch"></span></aside>
+<section>
+<figure><figcaption class="line">Cycles 参考 <small>128 采样</small></figcaption><div><img alt="参考"></div></figure>
+<figure><figcaption class="line"><span id="best"></span><span id="first"></span></figcaption><div><img alt="自动首选"></div></figure>
+<figure><figcaption class="line"><select id="pick" aria-label="对照程序"></select><span id="second"></span></figcaption><div><img alt="程序对照"></div></figure>
+</section>
+<nav><button id="play">播放</button><button id="prev">上一帧</button><button id="next">下一帧</button><input type="range" min="0" max="23" aria-label="帧" id="bar"><button id="zoom">切换全幅</button></nav>
+<p id="status"></p>
+<div class="line"><select id="metric" aria-label="误差"><option value="0">光泽误差</option><option value="1">最亮一成误差</option><option value="2">同点帧差误差</option><option value="3" selected>亮区覆盖变化误差</option></select>
+<span class="mint" id="a"></span><span class="sand" id="b"></span><button id="peak">查看最大差距帧</button></div>
+<p>图中误差越小越好。帧间指标从第二帧开始，图上的竖线对应当前画面。</p>
+<svg id="plot" viewBox="0 0 920 90" preserveAspectRatio="none"></svg>
+<h2>轨迹得分与画面检查</h2>
+<div class="scroll"><table><thead><tr><th>程序</th><th>本轨综合分</th><th>四轨均分</th><th>快速预警</th><th>漏绘像素</th><th>负通道</th><th>合成误差</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p>画面、漏绘、负通道与合成误差采用 4× MSAA 和质心插值，检查总量合并全部四轨。综合分延续单采样的表面指标及锁定设备计时，人工为 1。预警由开发组预测，未用本页结果调整。</p>
+<p>黑色区域超出口周裁片。左右键逐帧切换。播放速度仅供检查。</p>
+</main>
+<script>
+const d=PAYLOAD, $=id=>document.getElementById(id), imgs=document.querySelectorAll('img')
+let i=1,timer=null,largest=0
+$('pick').innerHTML=d.shown.filter(n=>n!==d.auto).map(n=>'<option>'+n+'</option>').join('')
+$('pick').value='p03'
+function show(frame){
+ i=(frame+24)%24
+ const k=+$('arc').value,s='abcd'[k],r=d.scores.tracks[s],other=$('pick').value
+ const [id,j,h,t,y,l,,,g]=d.jobs[24*k+i],letters='maiouf',metric=+$('metric').value,off=metric>1?1:0
+ ;['','Show03I/'+d.auto+'_','Show03I/'+other+'_'].forEach((p,q)=>imgs[q].src=p+id+'.png')
+ $('bar').value=i
+ $('policy').textContent='自动首选 '+d.auto+'　·　部署 '+d.deploy+'　·　本轨事后最优 '+r.oracle
+ $('watch').textContent='本轨自动遗憾 '+(100*d.scores.policies.automatic.regret[k]).toFixed(3)+'　部署遗憾 '+(100*d.scores.policies.deploy.regret[k]).toFixed(3)+' 个基准百分点'
+ $('best').textContent='自动首选　'+d.auto
+ $('status').textContent=(i+1)+' / 24　'+letters[j-12]+' → '+letters[h-12]+'　'+(100*t).toFixed(1)+'%　主灯 ×'+g.toFixed(2)+'　灯组 '+l.toFixed(1)+'°　相机 '+y.toFixed(1)+'°'
+ if(i){const p=d.jobs[k*24+i-1];$('status').textContent+='　相邻变化　主灯 '+Math.abs(g-p[8]).toFixed(3)+'　灯向 '+Math.abs(l-p[5]).toFixed(1)+'°'}
+ const lines=[d.auto,other].map(n=>{const z=d.series[n][s];return off?[0,...z.seq.map(row=>row[metric===2?0:3])]:z.rows.map(row=>row[metric])})
+ const diff=lines[0].map((v,k)=>Math.abs(v-lines[1][k])),max=Math.max(1e-10,...lines.flat())
+ largest=off+diff.slice(off).indexOf(Math.max(...diff.slice(off)))
+ $('a').textContent=d.auto;$('b').textContent=other
+ ;['first','second'].forEach((name,z)=>$(name).textContent=i<off?'—':lines[z][i].toFixed(6))
+ $('plot').innerHTML=lines.map((line,z)=>'<polyline fill="none" stroke="'+['#86dfc9','#ffc591'][z]+'" stroke-width="2" points="'+line.slice(off).map((v,q)=>[(q+off)*40,86-80*v/max].join(',')).join(' ')+'"/>').join('')+'<path stroke="white" d="M'+i*40+' 0v90"/>'
+ $('rows').innerHTML=d.shown.map(n=>{const q=d.checks[n].centroid,f=d.scores.forecast[n];return '<tr class="'+(n===d.auto?'mint':n===other?'sand':'')+'">'+[n,r.E[n].toFixed(6),d.scores.mean[n].toFixed(6),f?(f.alert?'是':'否'):'—',q.empty,q.negative,q.roi.toFixed(6)].map(a=>'<td>'+a+'</td>').join('')+'</tr>'}).join('')
+}
+$('pair').onclick=()=>{$('arc').value=String((+$('arc').value)^1);show(i)}
+;['pick','arc','metric'].forEach(n=>$(n).onchange=()=>show(i))
+$('peak').onclick=()=>show(largest);$('bar').oninput=e=>show(+e.target.value)
+$('prev').onclick=()=>show(i-1);$('next').onclick=()=>show(i+1)
+$('plot').onclick=e=>show(Math.round(23*(e.clientX-$('plot').getBoundingClientRect().left)/$('plot').clientWidth))
+$('zoom').onclick=()=>document.body.classList.toggle('wide')
+$('play').onclick=()=>{if(timer){clearInterval(timer);timer=null}else timer=setInterval(()=>show(i+1),520);$('play').textContent=timer?'暂停':'播放'}
+document.addEventListener('keydown',e=>{if(['SELECT','INPUT'].includes(e.target.tagName))return
+ if(['ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();show(i+(e.key==='ArrowRight'?1:-1))}})
+show(1)
+</script></html>
