@@ -29,6 +29,7 @@ def test():
         a,b=search(t,d)
         r,s=search(t,d,rules)
         assert r==a
+        if name.endswith((".signed",".low")):assert r==t
         inputs={k:np.linspace(lo,hi,65537,dtype='f') for k,(lo,hi) in d.items()}
         y=evaluate(t,inputs)[t]
         errors=int((~identical(y,evaluate(r,inputs)[r])).sum())

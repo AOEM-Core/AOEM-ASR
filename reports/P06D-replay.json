@@ -1,0 +1,135 @@
+{
+  "training": {
+    "nodes": [
+      26,
+      22
+    ],
+    "cold_hot_trials": [
+      92,
+      3
+    ],
+    "cold_hot_ms": [
+      42.965900007402524,
+      0.5047000013291836
+    ],
+    "reused": [
+      "abs",
+      ">",
+      "select"
+    ],
+    "cold_rejections": 10,
+    "errors": 0
+  },
+  "Shirley.front": {
+    "nodes": [
+      4,
+      3
+    ],
+    "cold_hot_trials": [
+      6,
+      1
+    ],
+    "cold_hot_ms": [
+      47.71020000043791,
+      0.2336999896215275
+    ],
+    "reused": [
+      "abs"
+    ],
+    "cold_rejections": 13,
+    "errors": 0
+  },
+  "Shirley.signed": {
+    "nodes": [
+      4,
+      4
+    ],
+    "cold_hot_trials": [
+      9,
+      0
+    ],
+    "cold_hot_ms": [
+      41.09980000066571,
+      0.15279999934136868
+    ],
+    "reused": [],
+    "cold_rejections": 10,
+    "errors": 0
+  },
+  "audio.envelope": {
+    "nodes": [
+      5,
+      4
+    ],
+    "cold_hot_trials": [
+      11,
+      1
+    ],
+    "cold_hot_ms": [
+      9.274999989429489,
+      0.13129999570082873
+    ],
+    "reused": [
+      "abs"
+    ],
+    "cold_rejections": 3,
+    "errors": 0
+  },
+  "distance": {
+    "nodes": [
+      6,
+      5
+    ],
+    "cold_hot_trials": [
+      15,
+      1
+    ],
+    "cold_hot_ms": [
+      6.368299989844672,
+      0.18259999342262745
+    ],
+    "reused": [
+      "abs"
+    ],
+    "cold_rejections": 2,
+    "errors": 0
+  },
+  "voltage": {
+    "nodes": [
+      7,
+      3
+    ],
+    "cold_hot_trials": [
+      7,
+      2
+    ],
+    "cold_hot_ms": [
+      23.69180000096094,
+      0.2626000059535727
+    ],
+    "reused": [
+      ">",
+      "select"
+    ],
+    "cold_rejections": 7,
+    "errors": 0
+  },
+  "voltage.low": {
+    "nodes": [
+      7,
+      7
+    ],
+    "cold_hot_trials": [
+      12,
+      0
+    ],
+    "cold_hot_ms": [
+      0.17710000975057483,
+      0.0557999883312732
+    ],
+    "reused": [],
+    "cold_rejections": 0,
+    "errors": 0
+  },
+  "manual_nodes": 20
+}

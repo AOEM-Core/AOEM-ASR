@@ -50,7 +50,10 @@ def intervals(t,domain):
     with np.errstate(all='ignore'):
         for n in nodes(t):
             op=n[0];v=None
-            if op=='input':v=domain[n[1]]
+            if op=='input':
+                lo,hi=map(np.float32,domain[n[1]])
+                if not np.isfinite([lo,hi]).all() or lo>hi:raise ValueError('domain')
+                v=(lo,hi)
             elif op=='const':v=(np.float32(n[1]),)*2
             elif all(result[q] is not None for q in n[1:]):
                 a=[result[q] for q in n[1:]]
@@ -59,7 +62,7 @@ def intervals(t,domain):
                 elif not (op=='/' and a[1][0]<=0<=a[1][1]):
                     p=[ops[op](*x) for x in itertools.product(*a)]
                     if (op=='abs' or (op=='*' and n[1]==n[2])) and a[0][0]<=0<=a[0][1]:
-                        p.append(np.float32(0))
+                        p=[np.float32(0),max(p)]
                     if np.isfinite(p).all():v=(min(p),max(p))
             result[n]=v
     return result
@@ -85,6 +88,8 @@ def guards(n,ranges):
         for j,q in enumerate(n[1:]):
             if i!=j and ranges[q] is not None and q[0]!='>' and lo>ranges[q][1]:
                 out.append(('gt',i,j))
+            if i!=j and ranges[q] is not None and q[0]!='>' and hi<=ranges[q][0] and ranges[q][0]>0:
+                out.append(('ordered',i,j))
     return out
 
 def prove(op,rhs,conditions):
@@ -101,6 +106,10 @@ def prove(op,rhs,conditions):
     for tag,i,*rest in conditions:
         u=xs[i]
         if tag=='bool':solver.add(u==rest[0]);continue
+        if tag=='ordered':
+            v=xs[rest[0]]
+            solver.add(u<=v,v>ZERO)
+            continue
         if tag=='gt':solver.add(z.fpGT(u,xs[rest[0]]));continue
         solver.add({'positive':u>ZERO,'negative':u<ZERO,'nonzero':z.Not(z.fpIsZero(u)),
                     'ge0':u>=ZERO,'le1':u<=z.FPVal(1.,F),'plus':z.And(u>=ZERO,z.Not(z.fpIsNegative(u))),

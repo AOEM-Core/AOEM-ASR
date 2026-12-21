@@ -1,0 +1,108 @@
+[
+  {
+    "rule": "abs",
+    "source": "bank",
+    "output": "Float32",
+    "inputs": [
+      "Float32"
+    ],
+    "witness_indices": [
+      0,
+      1,
+      2
+    ],
+    "program": "fresnel",
+    "context_only_us": [
+      [
+        11.136,
+        11.36
+      ],
+      [
+        11.136,
+        11.328
+      ]
+    ],
+    "isolated_cost": null
+  },
+  {
+    "rule": ">",
+    "source": "bank",
+    "output": "Bool",
+    "inputs": [
+      "Float32",
+      "Float32"
+    ],
+    "witness_indices": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ],
+    "program": "fresnel",
+    "context_only_us": [
+      [
+        11.136,
+        11.36
+      ],
+      [
+        11.136,
+        11.328
+      ]
+    ],
+    "isolated_cost": null
+  },
+  {
+    "rule": "select",
+    "source": "bank",
+    "output": "Float32",
+    "inputs": [
+      "Bool",
+      "Float32",
+      "Float32"
+    ],
+    "witness_indices": [
+      9
+    ],
+    "program": "fresnel",
+    "context_only_us": [
+      [
+        11.136,
+        11.36
+      ],
+      [
+        11.136,
+        11.328
+      ]
+    ],
+    "isolated_cost": null
+  },
+  {
+    "rule": "min",
+    "source": "gpu",
+    "output": "Float32",
+    "inputs": [
+      "Float32",
+      "Float32"
+    ],
+    "witness_indices": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "program": "draw",
+    "context_only_us": [
+      [
+        130.272,
+        136.15519999999998
+      ],
+      [
+        129.60000000000002,
+        139.112
+      ]
+    ],
+    "isolated_cost": null
+  }
+]

@@ -1,0 +1,67 @@
+{
+  "control": {
+    "cuts": 1,
+    "trials": 6,
+    "hypotheses": [
+      {
+        "lhs": [
+          "abs",
+          [
+            "abs",
+            [
+              "input",
+              "x0"
+            ]
+          ]
+        ],
+        "rhs": [
+          "abs",
+          [
+            "input",
+            "x0"
+          ]
+        ],
+        "result": "unsat"
+      }
+    ],
+    "ms": 9.641399999964051
+  },
+  "source": {
+    "cuts": 21,
+    "trials": 582,
+    "hypotheses": [
+      {
+        "lhs": [
+          "*",
+          [
+            "abs",
+            [
+              "input",
+              "x0"
+            ]
+          ],
+          [
+            "abs",
+            [
+              "input",
+              "x0"
+            ]
+          ]
+        ],
+        "rhs": [
+          "*",
+          [
+            "input",
+            "x0"
+          ],
+          [
+            "input",
+            "x0"
+          ]
+        ],
+        "result": "unsat"
+      }
+    ],
+    "ms": 50.14589999336749
+  }
+}
