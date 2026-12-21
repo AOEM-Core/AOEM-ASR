@@ -58,6 +58,17 @@ void main(){
  if(strand&&!scalp)j+=pc.geo.z;
  vec4 v0=pointAt(j,scalp);
  precise vec3 p=v0.xyz;
+ vec3 shellNormal=vec3(0);
+ float thickness=0.;
+ if(!strand&&pc.draw.w!=0u&&int(data[pc.geo.w+id].w)==8){
+    uvec2 eyes=uvec2(data[pc.draw.w].xy);
+    uint start=pc.draw.w+1u+id-eyes.x;
+    vec4 ca=data[start+uint(pc.pose.x)*eyes.y],cb=data[start+uint(pc.pose.y)*eyes.y];
+    vec3 outer=mix(ca.xyz,cb.xyz,pc.pose.z);
+    shellNormal=normalize(mix(unpackN(ca.w),unpackN(cb.w),pc.pose.z));
+    thickness=length(outer-p);
+    p=outer;
+ }
  if(!strand){
     vec3 x=data[pc.geo.x+j].xyz,y=data[pc.geo.y+j].xyz;
     if(x.z==0.||y.z==0.)p=x+y;
@@ -81,10 +92,13 @@ void main(){
  precise vec4 clip=vec4(dot(q,side)*pc.camera.z/314.,(pc.camera.w-dot(q,up))*pc.camera.z/176.625,.5-dot(q,view)*.0008,1.);
  gl_Position=clip;
  vec3 shade;
+ float mask=1.;
  float gain=pc.light.y;
  vec3 castLight=pc.tint.xyz*gain;
+ vec3 hv=key+view;
+ vec3 halfDir=hv*inversesqrt(max(dot(hv,hv),1e-8));
  if(strand){
-    vec3 h=normalize(key+view);
+    vec3 h=halfDir;
     float glint=pow(max(0.,1.-pow(abs(dot(h,T)),2.)),25.);
     float seed=fract(sin(float(int(j)/32)*12.3)*312.1);
     float crown=smoothstep(-35.,145.,q.z);
@@ -93,6 +107,22 @@ void main(){
     shade=vec3(.060,.041,.033)*(.62+.38*seed)*(.48+.7*crown)*(.65+castLight*broad);
     shade*=vec3(.79,.87,.96)*(.81+.19*crown);
     shade+=vec3(.087,.081,.078)*castLight*glint*broad*(.35+.65*crown);
+    if(kind==0){
+        mask=2.;
+        float rim=1.-clamp(dot(N,view),0.,1.);
+        float sky=smoothstep(-.25,.8,N.z);
+        float scatter=(.19+.81*rim*rim)*(.43+.57*sky);
+        float through=smoothstep(.08,.93,-dot(view,key));
+        vec3 skyHalf=normalize(view+vec3(.03,0.,1.18));
+        float streak=pow(max(0.,1.-pow(abs(dot(T,skyHalf)),2.)),14.);
+        float turn=pow(max(0.,1.-pow(abs(dot(T,key)),2.)),7.);
+        shade*=1.-.22*sky;
+        shade+=vec3(.031,.028,.031)*(scatter+.39*(1.-crown)+.33*max(0.,N.y));
+        shade*=1.-.24*through;
+        shade+=castLight*vec3(.21,.15,.12)*through*(.17+.83*rim)*(.1+.9*sky)*(.20+.80*turn);
+        shade+=vec3(.065,.053,.045)*streak*(.14+.86*sky)*(.08+.92*through);
+        shade+=vec3(.07,.059,.052)*castLight*glint*broad*smoothstep(.74,.98,N.z);
+    }
     if(kind!=0)shade=kind==2?vec3(.096,.048,.035):vec3(.022,.012,.008);
  }else{
     vec3 N=normalize(mix(unpackN(data[pc.geo.x+id].w),unpackN(data[pc.geo.y+id].w),pc.pose.z));
@@ -114,16 +144,16 @@ void main(){
     if(region==3)base=vec3(.168,.039,.038);
     if(region==9){
         fabric=al.xy;
-        base=vec3(.51,.54,.62);
+        base=vec3(.52,.55,.62);
     }
     if(region==10)base=mix(vec3(.52,.33,.29),vec3(.85,.86,.92),al.z);
     if(region==1){
         float ear=smoothstep(62.,77.,abs(rest.x))*smoothstep(-32.,-10.,rest.y);
-        base=mix(base,al.rgb*vec3(1.,.76,.73)*(.44+.68*old),ear);
+        base=mix(base,al.rgb*vec3(1.,.62,.58)*(.44+.68*old),ear);
         base=mix(base,vec3(.52,.33,.29),1.-smoothstep(716.,731.,rest.z));
     }
     shade=base*(.62+.82*wrap*castLight*vis)/(.62+.82*old);
-    if(region==9)shade=base*(.57+.65*wrap*castLight*vis);
+    if(region==9)shade=base*(.62+.53*wrap*castLight*vis);
     if(region==10||region==1){
         float neck=region==10?1.:1.-smoothstep(719.,733.,rest.z);
         float occlusion=1.-.22*smoothstep(689.,729.,p.z);
@@ -131,18 +161,32 @@ void main(){
         shade=mix(shade,neckBase*occlusion*(.72+.53*wrap*castLight*(.68+.32*vis)),neck);
     }
     if(region==1){
+        mask=3.;
         float rough=data[pc.hair.w+id/4u][id%4u];
-        float nh=clamp(dot(N,normalize(key+view)),0.,1.);
-        float spec=distribution(nh,rough)*.009*max(0.,nd)*vis;
+        float nh=clamp(dot(N,halfDir),0.,1.);
+        float lip=(1.-smoothstep(13.,22.,abs(rest.x)))*(1.-smoothstep(5.,10.,abs(rest.z-747.)))*(1.-smoothstep(-85.,-75.,rest.y));
+        float spec=distribution(nh,rough)*(.009+.016*lip)*max(0.,nd)*vis;
         shade+=castLight*spec;
-        shade+=vec3(.06,.017,.008)*max(0.,-nd)*smoothstep(56.,77.,abs(rest.x));
+        shade+=vec3(.105,.018,.009)*max(0.,-nd)*castLight*smoothstep(56.,77.,abs(rest.x));
     }
     if(region==8){
-        vec3 n=normalize(vec3(N.x,N.y,N.z));
-        float f=pow(1.-max(0.,dot(n,view)),5.);
-        shade=mix(base*(.7+.3*castLight),vec3(.34),.005+.17*f);
-        shade+=castLight*pow(max(0.,dot(n,normalize(key+view))),760.)*1.1;
+        vec3 n=pc.draw.w==0u?N:shellNormal;
+        vec3 localView=view;
+        vec3 ray=refract(-localView,n,1./1.343);
+        vec2 shift=thickness*ray.xz/max(.32,ray.y);
+        // Remap back to the neutral iris patch. Preserve the moving pupil in object space.
+        uint off=pc.geo.w+pc.geo.z;
+        vec2 origin=data[off+uint(rest.x<0.)].xy;
+        float radius=length(rest.xz-origin+shift);
+        float u=clamp(4.*radius-.5,0.,71.);
+        uint slot=off+6u+72u*uint(rest.x<0.)+uint(u);
+        vec3 profile=mix(data[slot].rgb,data[slot+uint(u<71.)].rgb,fract(u));
+        float F=.02143+.97857*pow(1.-clamp(dot(n,view),0.,1.),5.);
+        vec3 pigment=mix(min(base,profile*1.6),profile,.52*(1.-smoothstep(5.,8.,radius)));
+        vec3 halfV=halfDir;
+        float glint=pow(clamp(dot(n,halfV),0.,1.),540.);
+        shade=(1.-F)*pigment*(.70+.30*castLight)+F*(vec3(.14)+castLight*glint*41.*vis);
     }
  }
- color=vec4(pc.tint.w>0.?shade:displayRGB(shade*pc.light.w),1.);
+ color=vec4(pc.tint.w>0.?shade:displayRGB(shade*pc.light.w),mask);
 }

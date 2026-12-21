@@ -90,7 +90,7 @@ void render(double time,void* pixels=nullptr){
  {fmodf(fmodf(light,360)+360,360)*(256.f/360),intensity,elev,1},
  {rgb[palette][0],rgb[palette][1],rgb[palette][2],float(linearMode)},
  {h[20+i],h[20+j],h[1],h[17]},{hair(i),hair(j),h[1]+2*h[2],h[19]},
- {h[32],h[54],h[60],h[55+plate]},{strands,h[8]+h[9],h[15],0}};
+ {h[32],h[54],h[60],h[55+plate]},{strands,h[8]+h[9],h[15],h[63]}};
  animMs=(secs()-start)*1000;
  if(frame_vk(&f,128,first,h[4+index],pixels))throw runtime_error(error_text());
 }
@@ -135,13 +135,18 @@ int WINAPI wWinMain(HINSTANCE inst,HINSTANCE,LPWSTR args,int){
  shutdown_vk();return 0;
  }
  ofstream log(soak?"soak.csv":"run.csv");
+ RECT clientRect{};GetClientRect(windowHandle,&clientRect);
+ ofstream visibility;
+ if(soak){
+    visibility.open("window.csv");visibility<<"elapsed_s,visible,minimized,client_w,client_h,reference,action\n";
+ }
  log.precision(12);
  log<<"# screen_width,"<<GetSystemMetrics(SM_CXSCREEN)<<",init_ms,"<<(secs()-start)*1000<<",asset,"<<h[62]<<",scene,"<<stats[0]<<",color,"<<stats[1]<<",depth,"<<stats[2]<<"\n";
  log<<"elapsed,frame_ms,anim_ms,submit_ms,shadow_ms,face_ms,hair_ms,post_ms,blit_ms,present_ms,expression\n";
  double begin=secs(),last=begin,caption=0;int frames=0,action=-1;
  while(!stop){
  MSG msg;while(PeekMessageW(&msg,nullptr,0,0,PM_REMOVE)){TranslateMessage(&msg);DispatchMessageW(&msg);}
- if(IsIconic(windowHandle)){Sleep(60);if(soak)throw runtime_error("Soak interrupted");last=secs();continue;}
+ if(IsIconic(windowHandle)){if(soak)throw runtime_error("Soak interrupted");Sleep(60);last=secs();continue;}
  double now=secs(),t=now-begin;
  if(soak){
   if(t>=1801)break;
@@ -155,11 +160,14 @@ int WINAPI wWinMain(HINSTANCE inst,HINSTANCE,LPWSTR args,int){
  log<<t<<","<<ms<<","<<animMs<<","<<last_us*.001<<","<<gpu[0]<<","<<gpu[1]<<","<<gpu[2]<<","<<gpu[3]<<","<<gpu[4]<<","<<presentMs<<","<<look<<"\n";
  frames++;
  if(t-caption>.55){
+ if(soak){GetClientRect(windowHandle,&clientRect); visibility<<t<<","<<IsWindowVisible(windowHandle)<<","<<IsIconic(windowHandle)<<","<<clientRect.right<<","<<clientRect.bottom<<","<<reference<<","<<action<<endl;}
  wchar_t title[512];swprintf_s(title,L"ASR   /   芽     %s   ·   %s    |    %.1f FPS     %.2f ms    GPU %.2f ms    %.0f MiB    |    F12 帮助   R 对照",reference?L"Cycles":L"Vulkan",names[look],frames/(t-caption),ms,gpu[0]+gpu[1]+gpu[2]+gpu[3]+gpu[4],double(stats[0]+stats[1]+stats[2])/1048576.);
  SetWindowTextW(windowHandle,title);frames=0;caption=t;log.flush();
  }
  }
- shutdown_vk();if(windowHandle)DestroyWindow(windowHandle);return 0;
+ shutdown_vk();if(windowHandle)DestroyWindow(windowHandle);
+ if(soak&&stop){ofstream("interrupted.log")<<"Window closed before completion";return 2;}
+ return 0;
  }catch(exception& e){
  ofstream("failure.log")<<e.what();shutdown_vk();
  if(!test)MessageBoxA(nullptr,e.what(),"ASR Viewer",MB_OK|MB_ICONERROR);return 1;

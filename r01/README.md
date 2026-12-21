@@ -1,4 +1,4 @@
-# R01A · Independent Vulkan viewer
+# R01B · Independent Vulkan viewer
 
 Windows x64 research build. The viewer consumes a local trusted asset for the same Vulkan device UUID as the sealed AOEM table. No character data or compiled assets ship with this repository.
 
@@ -40,9 +40,18 @@ Use absolute output paths under the working root. The compiler expects ASR_CACHE
 
 * `ASR-Viewer.exe --soak` runs a timed 1801 s window sweep. Keep it visible, avoid manual input. Analyze a completed soak.csv via `python -B r01/analyze.py PATH`. The interval measurement includes event processing, queue wait, acquire and presentation calls. GPU stages use timestamps. CPU submit and present are API durations. This does not measure panel scanout. Dedicated allocation sizes exclude the swapchain and driver overhead.
 * `ASR-Viewer.exe --check` explicitly reads five offline frame pairs for diagnostics. Run `python -B r01/inspect_frames.py OUTPUT REF` with NumPy, Pillow and OpenEXR. Absolute RGB errors use linear EXR and display PNG separately. The union includes the rendered foreground and pixels differing from reference background. Front crops are rectangular, not segmentation masks. The display path uses a sampled Blender view transform, with approximate fabric and edge processing.
-* Material approximations include wrapped diffuse with baked response, view-dependent strand lobes, soft shadow sampling, and a Fresnel/glint approximation on the iris. No full scattering transport, separate refracting cornea or simulated hair dynamics. Scalp curves use sampled original points plus endpoints. Two different eyelid topologies select their own index buffers and switch immediately. Other transitions interpolate compatible vertex banks. Blink and gaze are individual modes.
+* Material approximations include wrapped diffuse with baked response, view-dependent strand lobes, soft shadow sampling, and a Fresnel/glint approximation on the original corneal surface with refracted iris profile lookup. No full scattering transport, multiple refractive interfaces or simulated hair dynamics. Scalp curves use sampled original points plus endpoints. Two different eyelid topologies select their own index buffers and switch immediately. Other transitions interpolate compatible vertex banks. Blink and gaze are individual modes.
 
 
 ## Offline control probe
 
 Build with `python -B r01/build.py build --probe`. Put a trusted local YA.asr beside the generated shaders and run probe.exe from that directory after timing runs. It exercises the same C++ event handler without injecting OS input, checks the reference toggle in both directions, renders all 24 pose slots, and requires changed pixels for the five nonneutral speech slots, full and intermediate blink, both gaze directions, light controls, zoom and orbit. It reads diagnostic frames only. Foreground coverage and numeric checks do not certify visual quality or prevent interpenetration.
+
+
+## R01B additions
+
+The compiler packs per-state corneal positions and normals in a versioned optional block at header slot 63. Header slot 63 is zero in A. Both surfaces must have corresponding indices. B shades the outer surface instead of adding a transparent draw. Displacement uses the interpolated gap and a refracted view ray, with a radial optical profile carried from P05B. The material pass adds a wet lobe, sky and back-light response for hair, and warm ear transmission. The post pass uses coverage hints for hair filtering and a short-range, material-restricted skin diffusion approximation. Mixed MSAA boundaries can misclassify hints. This remains an approximation to volumetric scattering.
+
+Run `python -B r01/paired.py A_OUTPUT B_OUTPUT REF` after the two diagnostic runs. [Matching-mask results](../reports/R01B-paired.json) use the same foreground union for both candidates. The mean of the five display errors fell from 0.07203 to 0.06314 and linear errors from 0.08810 to 0.08581. These are development comparisons, not held-out scenes. Backlit hair is still a major difference.
+
+For a visible endurance test, start --soak without hiding the window in a fresh directory, wait for normal exit, then run analyze.py. The additional window_pass flag requires continuous sampled visible, non-minimized, full-resolution live rendering, all actions, all pose IDs, at least 60 frames in every full second and the duration and P95 gates. OS visibility does not certify unobstructed screen pixels or physical scanout. The test uses a steady clock and GPU timestamps, with no image capture.

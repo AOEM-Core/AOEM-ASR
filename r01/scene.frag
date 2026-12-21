@@ -18,6 +18,24 @@ void main(){
    vec4 c=fetch(p);
    vec4 avg=(fetch(p+ivec2(1,0))+fetch(p-ivec2(1,0))+fetch(p+ivec2(0,1))+fetch(p-ivec2(0,1)))*.25;
    pixel=mix(c,avg,.6*smoothstep(.003,.075,length(c.rgb-avg.rgb)));
+   if(c.a>2.99){
+      // Short screen-space diffusion with stronger red transport. Reject material boundaries.
+      vec3 accum=c.rgb*2.;
+      float weights=2.;
+      for(int j=0;j<8;j++){
+         ivec2 d=ivec2((j%3)-1,(j/3)-1);
+         if(j>=4)d=ivec2(((j+1)%3)-1,((j+1)/3)-1);
+         vec4 tap=fetch(p+d*int(clamp(3.*pc.camera.z,1.,9.)));
+         float w=step(2.99,tap.a)*(1.-smoothstep(.08,.34,length(c.rgb-tap.rgb)));
+         accum+=tap.rgb*w;
+         weights+=w;
+      }
+      pixel.rgb=mix(pixel.rgb,accum/weights,vec3(.41,.22,.13));
+   }else if(abs(c.a-2.)<.025||c.a<1.){
+      vec4 diag=fetch(p+ivec2(1,1))+fetch(p+ivec2(-1,1))+fetch(p+ivec2(1,-1))+fetch(p-ivec2(1,1));
+      pixel=mix(pixel,(diag+8.*avg+4.*c)/16.,.86);
+   }
+   pixel.a=step(.5,c.a);
    return;
  }
  if(fabric.x>=0.){

@@ -19,7 +19,7 @@ def audit(path):
     require(h[18]-h[17]==m and h[19]-h[18]==438)
     require(np.all(np.diff(h[20:48])==m+l) and np.all(np.diff(h[47:55])==c))
     require(h[55]-h[54]==49**3 and np.all(np.diff(h[55:60]+[h[15]])==1920*1080//4))
-    require(h[60]-h[15]==2048**2//4 and h[61]-h[60]==1920*1080)
+    require((h[63] or h[60])-h[15]==2048**2//4 and h[61]-h[60]==1920*1080)
     banks=np.split(indices,np.cumsum(h[4:9]))
     for bank,lo,hi in zip(banks,[0]*4+[m,m+2*l],[m]*4+[m+2*l,m+2*l+2*c]):
         require(len(bank)%3==0 and bank.min()>=lo and bank.max()<hi)
@@ -44,6 +44,13 @@ def audit(path):
     sizes={'header':256,'geometry_and_brow_lash':(m+l)*27*16,'scalp':c*7*16,
            'material_and_tables':h[20]*16,'display_lut':49**3*16,
            'reference':1920*1080*4*5,'cloth':2048**2*4,'shared_scratch':1920*1080*16,'indices':indices.nbytes}
+    if h[63]:
+        first,count,num,_=map(int,data[h[63]])
+        require(first+count<=m and count>0 and num==27)
+        require(h[60]-h[63]==1+num*count)
+        require((data[h[17]+first:h[17]+first+count,3]==8).all())
+        require(np.isfinite(data[h[63]+1:h[60],:3]).all())
+        sizes['cornea']=(1+num*count)*16
     require(sum(sizes.values())==h[62])
     skin=np.count_nonzero(data[h[17]:h[18],3]==1)
     require(skin==4*(h[20]-h[19])-1)

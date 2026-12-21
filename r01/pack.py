@@ -121,8 +121,18 @@ with dest.open('xb') as file:
     write(17,colors)
     write(18,data[m['offset']+5*n:])
     write(19,np.pad(np.load(root.parent/'rough.npy')[:,None],((0,1),(0,0))).reshape(-1,4))
+    iris=[(a,b,k) for a,b,k,group in objects if group==8]
+    first=iris[0][0]
+    count=sum(b for a,b,k in iris)
+    assert len(iris)==2 and iris[1][0]==first+iris[0][1]
+    for a,b,k in iris:
+        assert np.array_equal(base['#'+k],base['#'+k.replace('虹膜','角膜')])
+    shells=[]
     for i in range(27):
         db=np.load((mesh if i<18 else life)/(str(i)+'.npz')) if i<24 else np.load(mesh/f'blink{i-23}.npz')
+        shell=np.vstack([db[k.replace('虹膜','角膜')] for _,_,k in iris])
+        assert shell.shape==(count,6) and np.isfinite(shell).all()
+        shells.append(packed(shell))
         shape=np.zeros((M,6),'f')
         j=more
         for a,b,k,group in objects:
@@ -143,6 +153,8 @@ with dest.open('xb') as file:
     for i in range(5):
         write(55+i,np.asarray(Image.open(refs/f'{i}.png').convert('RGBA')))
     write(15,np.rint(np.clip(cloth,0,1)*255).astype('uint8'))
+    write(63,np.array([first,count,27,0],dtype='<f4'))
+    file.write(np.vstack(shells).tobytes())
     write(60,np.zeros((1080,1920,4),'f'))
     write(61,np.concatenate([*tris,lidx,hidx]))
     header[62]=file.tell()
