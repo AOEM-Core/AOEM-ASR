@@ -22,3 +22,9 @@ Native probe exercised 24 poses, mouth, blink, gaze, orbit, zoom and lighting. R
 Reuse the Face executable and asset with both recompiled shaders. Add a wider skin-only diffusion lobe and approximate diffuse return and lateral attenuation in rest space. This remains screen-space shading. Extra upper sclera darkening and broader reflections were dropped after the eye crop regressed.
 
 Same protocol on reused cameras. Four face windows changed from .02404 to .02369 display and .02954 to .02893 linear. Side cheek .02186 to .00695, midface .00754 to .00716, lips .01219 to .01103 display. Eye .03074 to .03079 and open mouth view .02145 to .02155 regressed. Across 15 foreground unions display .05465377 to .05458021 and linear .07947178 to .07919172. Ten display improvements, five regressions. Startup smoke only.
+
+## Iris candidate against 7bf6022
+
+Same viewer and byte-identical asset. Recompile both shaders together. The resolved eye tag controls a six-tap upper lid contact approximation in screen space. Reflections still use a fitted light card, and tongue attenuation uses object coordinates. Neither is a general light transport solver. Moving the reflection center worsened side views and was rejected.
+
+Same 15 views, foreground display .05458021 to .05454575, linear .07919172 to .07917953. Six improved, six regressed and three unchanged on display. Four development face rectangles .02369 to .02267 display. Frontal eyes .03079 to .03053. View 1 eye crop (738,438,230,68) .032064 to .032255. View 3 face .02155 to .02001 and mouth (896,598,128,86) .040165 to .028480. Extra crops are x,y,width,height in the serialized 1080p PNGs, RGB MAE divided by 255. Native 24-pose probe passed including controls and plate comparison. No endurance retest.

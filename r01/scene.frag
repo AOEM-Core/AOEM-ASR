@@ -27,7 +27,15 @@ void main(){
    vec4 c=fetch(p);
    vec4 avg=(fetch(p+ivec2(1,0))+fetch(p-ivec2(1,0))+fetch(p+ivec2(0,1))+fetch(p-ivec2(0,1)))*.25;
    pixel=mix(c,avg,.6*smoothstep(.003,.075,length(c.rgb-avg.rgb)));
-   if(c.a>2.99){
+   if(c.a==1.125){
+      // The visible lid boundary follows blink, gaze and expression.
+      float cover=0.;
+      for(int j=1;j<=6;j++){
+         int dy=max(1,int(round(float(j)*pc.camera.z)));
+         cover+=step(2.9,fetch(p-ivec2(0,dy)).a)*float(7-j)/21.;
+      }
+      pixel.rgb=mix(c.rgb,min(avg.rgb,c.rgb+.04),.34)*(1.-cover*vec3(.42,.48,.50));
+   }else if(c.a>2.99){
       // Short screen-space diffusion with stronger red transport. Reject material boundaries.
       vec3 accum=c.rgb*2.;
       float weights=2.;

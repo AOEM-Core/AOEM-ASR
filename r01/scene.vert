@@ -181,7 +181,11 @@ void main(){
         base=mix(base,vec3(.51,.30,.247),back*.80);
     }
     if(region==2)base=vec3(.51,.421,.355);
-    if(region==3)base=vec3(.168,.039,.038)*(.69+.77*wrap);
+    if(region==3){
+        // Light entering the mouth falls off toward the back and sides.
+        float aperture=smoothstep(48.,74.,-p.y)*(1.-smoothstep(2.,16.,abs(p.x)));
+        base=mix(vec3(.046,.009,.011),vec3(.52,.171,.17),aperture*aperture);
+    }
     if(region==9){
         fabric=al.xy;
         base=vec3(.52,.55,.62);
@@ -237,6 +241,7 @@ void main(){
         shade=base*vec3(.955,.90,.90)*(.72+.35*castLight*wrap*(.6+.4*vis));
     }
     if(region==8){
+        mask=1.125;
         vec3 n=pc.draw.w==0u?N:shellNormal;
         vec3 localView=view;
         vec3 ray=refract(-localView,n,1./1.343);
@@ -260,17 +265,17 @@ void main(){
         vec2 window=rest.xz-data[off+uint(rest.x<0.)].zw;
         window-=glance*.25;
         window-=vec2(6.1*view.x+3.4*(key.x-key0.x),6.1*view.z+3.4*(key.z-key0.z));
-        vec2 card=abs(window)/vec2(.72,.51);
+        vec2 card=abs(window)/vec2(.76,.58);
         float softbox=1.-smoothstep(.43,1.46,length(card));
         float fill=1.-smoothstep(.2,.62,length(window-vec2(2.5,.24)));
         pigment=mix(pigment,profile,.38)*vec3(.94,.95,.97);
         pigment*=mix(.43,1.03,smoothstep(-1.2,1.,origin.y+glance.y-rest.z));
-        pigment*=1.-.29*(1.-smoothstep(2.6,3.6,radius));
-        vec2 band=(window-vec2(2.,-.1))/vec2(2.95,.84);
+        pigment*=1.-.69*(1.-smoothstep(2.6,3.6,radius));
+        vec2 band=(window-vec2(2.,-.1))/vec2(2.48,1.04);
         F=min(F,.035);
         float lid=mix(float(pc.pose.x==3.),float(pc.pose.y==3.),pc.pose.z);
         F*=1.-.79*lid;
-        shade=(1.-F)*pigment*(.70+.30*castLight)+F*(vec3(.14)+castLight*(glint*4.*vis+softbox*42.+fill*10.+3.35*exp(-dot(band,band))));
+        shade=(1.-F)*pigment*(.70+.30*castLight)+F*(vec3(.14)+castLight*(glint*4.*vis+softbox*48.+fill*12.+2.45*exp(-dot(band,band))));
     }
  }
  color=vec4(shade*pc.light.w,mask);
