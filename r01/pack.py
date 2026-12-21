@@ -1,0 +1,151 @@
+"""Pack sealed AOEM lighting, editable-source evaluations and optional comparison plates."""
+import numpy as np,os,json,hashlib,sys,struct
+from pathlib import Path
+from PIL import Image
+cache=Path(os.environ['ASR_CACHE'])
+root=Path(sys.argv[1])
+dest=Path(sys.argv[2])
+mesh=root/'mesh1'
+life=root/'life1'
+refs=root/'ref1'
+src=cache/'EyeSeal03'
+m=json.loads((src/'meta.json').read_text())
+for folder in (mesh,life,refs):assert (folder/'done').read_text()==m['source']
+objects=json.loads((cache.parent/'EyeTrain01/objects.json').read_text(encoding='utf8'))
+buf=(src/'face.bin').read_bytes()
+assert hashlib.sha256(buf).hexdigest()==m['hash']
+n=m['N']
+data=np.frombuffer(buf[:-m['index_size']],'<f4').reshape(-1,4)
+tri=np.frombuffer(buf[-m['index_size']:],'<u4').reshape(-1,3)
+base=np.load(mesh/'12.npz')
+life20=np.load(life/'20.npz')
+wardrobe=[k for k in base if k.startswith(('V006','V008'))]
+curves=[k for k in base if not k.startswith('#') and base[k].shape[1]==4]
+lashes=[k for k in curves if '眉' in k or '睫' in k]
+hair=[k for k in curves if k not in lashes]
+ids=np.zeros(n,'f')
+special=[]
+for start,num,k,group in objects:
+    ids[start:start+num]=group
+    if k in life20 and len(life20[k])>num:special.append((start,num,k))
+assert len(special)==2
+garments=[]
+more=n
+for k in wardrobe:
+    faces=base['#'+k]
+    index=np.arange(faces.size).reshape(-1,3) if k.startswith('V006') else faces
+    garments.append(index+more)
+    more+=index.max().item()+1
+assert more>n
+M=more+sum(len(life20[k]) for _,_,k in special)
+ids=np.r_[ids,np.full(more-n,9),np.full(M-more,6)]
+colors=np.empty((M,4),'f')
+colors[:n,:3]=data[1028:1028+4*n:4,:3]
+colors[n:more,:3]=[.51,.54,.61]
+colors[more:,:3]=[.505,.302,.26]
+colors[:,3]=ids
+alb=np.load(root/'cloth2/pigment.npy')
+face=base[next(k for k in base if k.startswith('V005'))]
+assert len(face)==len(alb)
+ear=np.clip((np.abs(face[:,0])-54)/12,0,1)*np.clip((face[:,1]+48)/22,0,1)
+pigment=np.clip(alb,[.39,.21,.17],[.93,.75,.68])**2.25
+colors[:len(face),:3]+=ear[:,None]*(pigment-colors[:len(face),:3])
+start=n
+assert (root/'cloth2/done').read_text()==m['source']
+for name in wardrobe:
+    uv=np.load(root/'cloth2'/(name[:4]+'.npy'))
+    if name.startswith('V006'):uv=np.load(root/'cloth2/corner.npy')
+    end=start+len(uv)
+    colors[start:end,:3]=uv
+    if name.startswith('V008'):colors[start:end,3]=10
+    start=end
+cloth=np.load(root/'cloth2/cloth.npy')
+assert cloth.shape==(2048,2048,4)
+def packed(arr):
+    p=arr[:,:3]
+    v=np.rint((np.clip(arr[:,3:],-1,1)+1)*511).astype('I')
+    return np.column_stack([p,(v[:,0]|v[:,1]<<10|v[:,2]<<20).view('f')])
+def ribbon(keys,stride,first):
+    allidx=[];sign=[];links=[];at=0
+    for k in keys:
+        sizes=base['#'+k]
+        end=sizes.cumsum()-1
+        start=end-sizes+1
+        pick=np.arange(len(base[k]))
+        keep=((pick-np.repeat(start,sizes))%stride)==0
+        keep[end]=True
+        chosen=pick[keep]
+        allidx.append((k,chosen))
+        left=chosen!=np.repeat(start,sizes)[keep]
+        right=chosen!=np.repeat(end,sizes)[keep]
+        flags=(left.astype(int)+2*right.astype(int))
+        sign.append(flags+4*(2 if '眉' in k else 1 if '睫' in k else 0))
+        links.append(at+np.where(right)[0])
+        at+=len(chosen)
+    edges=np.concatenate(links)*2+first
+    indices=(edges[:,None]+np.array([0,1,2,2,1,3])).astype('<u4').ravel()
+    def points(db):
+        a=np.concatenate([db[k][idx] for k,idx in allidx])
+        a[:,3]=np.concatenate(sign)+np.clip(a[:,3],.0003,.4)
+        return a
+    return at,indices,points
+L,lidx,lp=ribbon(lashes,1,M)
+H,hidx,hp=ribbon(hair,3,M+2*L)
+tris=[]
+for openM in [False,True]:
+    f=tri[m['closed']//3:] if openM else tri[:m['closed']//3]
+    tris.append(np.concatenate([f,*garments]).astype('<u4').ravel())
+for i in (20,22):
+    db=np.load(life/f'{i}.npz')
+    f=tris[int(i==22)].reshape(-1,3)
+    idx=more
+    for start,num,k in special:
+        f=f[~((f[:,0]>=start)&(f[:,0]<start+num))]
+        f=np.vstack([f,db['#'+k]+idx])
+        idx+=len(db[k])
+    tris.append(f.astype('<u4').ravel())
+print('layout',M,L,H,[len(t) for t in tris],flush=True)
+header=np.zeros(64,'<u4')
+header[:4]=[0x31525341,M,L,H]
+header[4:8]=[len(t) for t in tris]
+header[8:10]=[len(lidx),len(hidx)]
+header[10:14]=np.frombuffer(bytes.fromhex(m['uuid']),'<u4')
+header[14]=sum(1<<i for i in range(24) if any('内唇' in name for name in np.load((mesh if i<18 else life)/f'{i}.npz').files))
+with dest.open('xb') as file:
+    file.write(header.tobytes())
+    def write(index,a):
+        assert file.tell()%16==0
+        header[index]=(file.tell()-256)//16
+        file.write(a.tobytes())
+    write(16,data[:1028])
+    write(17,colors)
+    write(18,data[m['offset']+5*n:])
+    write(19,np.pad(np.load(root.parent/'rough.npy')[:,None],((0,1),(0,0))).reshape(-1,4))
+    for i in range(27):
+        db=np.load((mesh if i<18 else life)/(str(i)+'.npz')) if i<24 else np.load(mesh/f'blink{i-23}.npz')
+        shape=np.zeros((M,6),'f')
+        j=more
+        for a,b,k,group in objects:
+            if k not in db:
+                assert group==7
+                continue
+            v=db[k]
+            shape[a:a+b]=v[:b]
+            if len(v)>b:
+                shape[j:j+len(v)]=v
+                j+=len(v)
+        shape[n:more]=np.vstack([db[k][base['#'+k].ravel()] if k.startswith('V006') else db[k] for k in wardrobe])
+        write(20+i,np.vstack((packed(shape),lp(db))))
+    for j,i in enumerate([12,18,19,20,21,22,23]):
+        write(47+j,hp(base if i==12 else np.load(life/f'{i}.npz')))
+    lut=np.array(Image.open(refs/'lut.png').convert('RGB'))[::-1].reshape(-1,3)/255
+    write(54,np.column_stack([np.where(lut<=.04045,lut/12.92,((lut+.055)/1.055)**2.4),np.ones(len(lut))]).astype('f'))
+    for i in range(5):
+        write(55+i,np.asarray(Image.open(refs/f'{i}.png').convert('RGBA')))
+    write(15,np.rint(np.clip(cloth,0,1)*255).astype('uint8'))
+    write(60,np.zeros((1080,1920,4),'f'))
+    write(61,np.concatenate([*tris,lidx,hidx]))
+    header[62]=file.tell()
+    file.seek(0)
+    file.write(header.tobytes())
+print('bytes',header[62])

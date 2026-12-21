@@ -83,3 +83,8 @@ target/
 *.pdb
 *.so
 *.exe
+
+# Private compiled appearance packages
+*.asr
+*.rgba
+*.linear
