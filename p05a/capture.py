@@ -33,7 +33,7 @@ def snapshot(s,h,dest,name):
     dg=bpy.context.evaluated_depsgraph_get()
     xyz=[];faces=[];offset=0;obj=[]
     for o in sorted(s.objects,key=lambda a:a.name):
-        if o.type!='MESH' or o.hide_render or not o.visible_camera:
+        if o.type!='MESH' or ((o.hide_render or not o.visible_camera) and ref.group(o.name)!=7):
             continue
         ev=o.evaluated_get(dg)
         mesh=ev.data
@@ -45,7 +45,11 @@ def snapshot(s,h,dest,name):
         mesh.vertices.foreach_get('normal',n.ravel())
         m=np.asarray(ev.matrix_world)
         p=1000*(p@m[:3,:3].T+m[:3,3])
-        n=n@np.linalg.inv(m[:3,:3])
+        if abs(np.linalg.det(m[:3,:3]))<1e-18:
+            assert ref.group(o.name)==7 and np.ptp(p,axis=0).max()<1e-6,o.name
+            n[:]=[0,-1,0]
+        else:
+            n=n@np.linalg.inv(m[:3,:3])
         n/=np.maximum(np.linalg.norm(n,axis=1,keepdims=True),1e-10)
         ids=np.empty((len(mesh.loop_triangles),3),'i')
         mesh.loop_triangles.foreach_get('vertices',ids.ravel())
@@ -58,7 +62,8 @@ def snapshot(s,h,dest,name):
         np.save(dest/'tri.npy',np.concatenate(faces))
         print('mesh',offset,flush=True)
     else:
-        assert obj==ref.json.loads((dest/'objects.json').read_text('utf8'))
+        old=ref.json.loads((dest/'objects.json').read_text('utf8'))
+        assert obj==old, list({tuple(v[1:]) for v in old}^{tuple(v[1:]) for v in obj})[:8]
     np.save(dest/(name+'.npy'),np.concatenate(xyz))
 
 

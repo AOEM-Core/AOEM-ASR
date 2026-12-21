@@ -37,6 +37,8 @@ void main(){
     float key=pc.state.y;
     int idx=1028+8*n+id+int(key)*n;
     vec4 a=data[idx],b=data[idx+(key<8.?n:0)];
+    // The D87 inner lip is disabled at closure. Never interpolate through the world origin.
+    if(key>0. && all(equal(a.xyz,vec3(0)))) a=b;
     vec3 p=mix(a.xyz,b.xyz,fract(key)),N=normalize(mix(normal(a),normal(b),fract(key)));
     float t=key/8.;
     vec3 v=vec3(pc.view.y,-pc.view.x,0);

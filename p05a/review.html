@@ -1,0 +1,36 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>芽 · 整脸对照</title>
+<style>
+*{box-sizing:border-box}body{background:#101417;color:#f2f4f4;margin:auto;max-width:1640px;padding:2vw;font:15px/1.5 "Microsoft YaHei",sans-serif}header,nav,footer{display:flex;align-items:center;gap:14px;flex-wrap:wrap}header{justify-content:space-between}h1{font-weight:550;font-size:26px;margin:.4em 0}small,#read{color:#9aded4;letter-spacing:.04em}nav{margin:10px 0 18px}select,button{background:#202a30;border:1px solid #415059;color:inherit;border-radius:7px;padding:9px 14px;font:inherit;cursor:pointer}button:hover,select:hover{border-color:#92d9cb}input{accent-color:#8ddfc9;cursor:pointer;min-width:90px;flex:1}section{display:grid;grid-template-columns:1fr 1fr;gap:12px}figure{margin:0;overflow:hidden;border-radius:9px;background:#212b30;min-width:0}figcaption{padding:9px 14px}figure div{overflow:hidden;aspect-ratio:1;position:relative}img{width:100%;height:100%;object-fit:cover;display:block;position:absolute}.wide figure div{aspect-ratio:16/9}.zoom img{transform:scale(2.3);transform-origin:50% 64%}.wipe{display:block;position:relative;max-width:850px;margin:auto}.wipe figure+figure{position:absolute;inset:0;clip-path:inset(0 0 0 var(--line))}.wipe:after{content:'';position:absolute;top:0;bottom:0;left:var(--line);width:2px;background:#aaf7e6}footer,p{color:#b5c3ca;margin:16px 0}#meter{font-variant-numeric:tabular-nums}a{color:#a3e2de}strong{color:#fff}#play{color:#09231c;background:#99e3ce}label{display:flex;align-items:center;gap:6px}
+</style>
+<header><div><small>AOEM-ASR　/　P05A　　1920 × 1080</small><h1>芽　闭唇 m → 张口 a</h1></div><div id="meter"></div></header>
+<nav><select id="mode" aria-label="着色方案"></select><select id="crop" aria-label="构图"><option value="">面部</option><option value="zoom">口周放大</option><option value="wide">完整画幅</option></select><button id="swap">左右对照</button><button id="play">播放</button><input id="time" aria-label="表情进度" type="range" min="0" max="8" value="4"><strong id="frame"></strong></nav>
+<section id="grid"><figure><figcaption>Cycles　32 采样</figcaption><div><img alt="Cycles 参考" id="a"></div></figure><figure><figcaption id="label"></figcaption><div><img alt="Vulkan 离屏输出" id="b"></div></figure></section>
+<footer><span id="read"></span><input id="line" type="range" value="50" min="0" max="100" aria-label="分割线位置"><span id="help">拖动分割线</span></footer>
+<p>左右键逐帧，空格播放。点击“左右对照”切换重叠模式。画面来自同一 D87 模型，暂未纳入头发、透明角膜和发丝模拟。预览播放速度与实际 GPU 耗时无关。误差为线性 RGB 平均绝对误差。</p>
+<script>
+const d=PAYLOAD, $=id=>document.getElementById(id)
+const modes={local:'局部参数重拟合',exp:'指数光泽响应',diffuse:'漫反射子式',scratch:'从零拟合',physical:'Lambert + GGX'}
+for(const k in modes)$('mode').add(new Option(modes[k],k))
+let wipe=false,dir=1,timer
+function show(){
+ const i=+$('time').value,k=$('mode').value,r=d.frames[i][k],t=d.timing[k]
+ $('a').src='b'+i+'.png'
+ $('b').src=d.folder+'/'+k+'_b'+i+'.png'
+ $('grid').className=(wipe?'wipe ':'')+$('crop').value
+ $('label').textContent='Vulkan　'+modes[k]
+ $('frame').textContent=(12.5*i)+'%'
+ $('read').textContent='整脸 '+r.face.toFixed(5)+'　鼻部 '+r.nose.toFixed(5)+'　口周 '+r.mouth.toFixed(5)+'　额头 '+r.forehead.toFixed(5)
+ $('meter').textContent='离屏 P95　'+t.cpu[1].toFixed(2)+' ms　　GPU P95　'+t.gpu[1].toFixed(2)+' ms'
+ $('line').hidden=$('help').hidden=!wipe
+ $('swap').textContent=wipe?'重叠对照':'左右对照'
+}
+$('line').oninput=()=>$('grid').style.setProperty('--line',$('line').value+'%')
+$('line').oninput()
+$('swap').onclick=()=>{wipe=!wipe;show()}
+for(const k of ['mode','time','crop'])$(k).oninput=show
+function step(s){$('time').value=+$('time').value+s;show()}
+$('play').onclick=()=>{if(timer){clearInterval(timer);timer=null}else timer=setInterval(()=>{const n=+$('time').value;if(n===8||!n)dir=n?-1:1;step(dir)},360);$('play').textContent=timer?'暂停':'播放'}
+document.addEventListener('keydown',e=>{if(['INPUT','SELECT','BUTTON'].includes(e.target.tagName))return;if(e.key===' '){e.preventDefault();$('play').click()}else if(e.key==='ArrowLeft'||e.key==='ArrowRight')step(e.key==='ArrowLeft'?-1:1)})
+show()
+</script></html>
