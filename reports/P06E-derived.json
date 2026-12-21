@@ -1,0 +1,580 @@
+{
+  "format": "ASR-derivations/1",
+  "parent": "P06D-bank",
+  "derived": [
+    {
+      "lhs": "If(x > y, fpAbs(x), y)",
+      "rhs": "x",
+      "dependencies": [
+        1,
+        0,
+        2
+      ],
+      "steps": [
+        [
+          ">",
+          "True"
+        ],
+        [
+          "abs",
+          "x"
+        ],
+        [
+          "select",
+          "x"
+        ]
+      ],
+      "guard": [
+        "plus(x)",
+        "x>y"
+      ],
+      "proof": "binary32 unsat",
+      "unguarded": "counterexample"
+    },
+    {
+      "lhs": "If(x > y, fpAbs(fpAbs(x)), y)",
+      "rhs": "fpAbs(x)",
+      "dependencies": [
+        1,
+        0,
+        2
+      ],
+      "steps": [
+        [
+          ">",
+          "True"
+        ],
+        [
+          "abs",
+          "x"
+        ],
+        [
+          "abs",
+          "fpAbs(x)"
+        ],
+        [
+          "select",
+          "fpAbs(x)"
+        ]
+      ],
+      "guard": [
+        "plus(x)",
+        "x>y"
+      ],
+      "proof": "binary32 unsat",
+      "unguarded": "counterexample"
+    },
+    {
+      "lhs": "fpAbs(If(x > y, fpAbs(x), y))",
+      "rhs": "fpAbs(x)",
+      "dependencies": [
+        1,
+        0,
+        2
+      ],
+      "steps": [
+        [
+          ">",
+          "True"
+        ],
+        [
+          "abs",
+          "x"
+        ],
+        [
+          "select",
+          "x"
+        ],
+        [
+          "abs",
+          "fpAbs(x)"
+        ]
+      ],
+      "guard": [
+        "plus(x)",
+        "x>y"
+      ],
+      "proof": "binary32 unsat",
+      "unguarded": "counterexample"
+    },
+    {
+      "lhs": "If(x > y, If(x > y, fpAbs(x), y), y)",
+      "rhs": "x",
+      "dependencies": [
+        1,
+        0,
+        2
+      ],
+      "steps": [
+        [
+          ">",
+          "True"
+        ],
+        [
+          "abs",
+          "x"
+        ],
+        [
+          "select",
+          "x"
+        ],
+        [
+          "select",
+          "x"
+        ]
+      ],
+      "guard": [
+        "plus(x)",
+        "x>y"
+      ],
+      "proof": "binary32 unsat",
+      "unguarded": "counterexample"
+    },
+    {
+      "lhs": "If(x > y, fpAbs(fpAbs(y)), y)",
+      "rhs": "fpAbs(y)",
+      "dependencies": [
+        1,
+        0,
+        2
+      ],
+      "steps": [
+        [
+          ">",
+          "True"
+        ],
+        [
+          "abs",
+          "fpAbs(y)"
+        ],
+        [
+          "select",
+          "fpAbs(y)"
+        ]
+      ],
+      "guard": [
+        "plus(x)",
+        "x>y"
+      ],
+      "proof": "binary32 unsat",
+      "unguarded": "counterexample"
+    },
+    {
+      "lhs": "If(x > y, fpAbs(fpAbs(fpAbs(x))), y)",
+      "rhs": "fpAbs(fpAbs(x))",
+      "dependencies": [
+        1,
+        0,
+        2
+      ],
+      "steps": [
+        [
+          ">",
+          "True"
+        ],
+        [
+          "abs",
+          "x"
+        ],
+        [
+          "abs",
+          "fpAbs(x)"
+        ],
+        [
+          "abs",
+          "fpAbs(fpAbs(x))"
+        ],
+        [
+          "select",
+          "fpAbs(fpAbs(x))"
+        ]
+      ],
+      "guard": [
+        "plus(x)",
+        "x>y"
+      ],
+      "proof": "binary32 unsat",
+      "unguarded": "counterexample"
+    },
+    {
+      "lhs": "fpAbs(If(x > y, fpAbs(fpAbs(x)), y))",
+      "rhs": "fpAbs(fpAbs(x))",
+      "dependencies": [
+        1,
+        0,
+        2
+      ],
+      "steps": [
+        [
+          ">",
+          "True"
+        ],
+        [
+          "abs",
+          "x"
+        ],
+        [
+          "abs",
+          "fpAbs(x)"
+        ],
+        [
+          "select",
+          "fpAbs(x)"
+        ],
+        [
+          "abs",
+          "fpAbs(fpAbs(x))"
+        ]
+      ],
+      "guard": [
+        "plus(x)",
+        "x>y"
+      ],
+      "proof": "binary32 unsat",
+      "unguarded": "counterexample"
+    },
+    {
+      "lhs": "If(x > y, If(x > y, fpAbs(fpAbs(x)), y), y)",
+      "rhs": "fpAbs(x)",
+      "dependencies": [
+        1,
+        0,
+        2
+      ],
+      "steps": [
+        [
+          ">",
+          "True"
+        ],
+        [
+          "abs",
+          "x"
+        ],
+        [
+          "abs",
+          "fpAbs(x)"
+        ],
+        [
+          "select",
+          "fpAbs(x)"
+        ],
+        [
+          "select",
+          "fpAbs(x)"
+        ]
+      ],
+      "guard": [
+        "plus(x)",
+        "x>y"
+      ],
+      "proof": "binary32 unsat",
+      "unguarded": "counterexample"
+    },
+    {
+      "lhs": "fpAbs(fpAbs(If(x > y, fpAbs(x), y)))",
+      "rhs": "fpAbs(fpAbs(x))",
+      "dependencies": [
+        1,
+        0,
+        2
+      ],
+      "steps": [
+        [
+          ">",
+          "True"
+        ],
+        [
+          "abs",
+          "x"
+        ],
+        [
+          "select",
+          "x"
+        ],
+        [
+          "abs",
+          "fpAbs(x)"
+        ],
+        [
+          "abs",
+          "fpAbs(fpAbs(x))"
+        ]
+      ],
+      "guard": [
+        "plus(x)",
+        "x>y"
+      ],
+      "proof": "binary32 unsat",
+      "unguarded": "counterexample"
+    },
+    {
+      "lhs": "If(x > y, fpAbs(If(x > y, fpAbs(x), y)), y)",
+      "rhs": "fpAbs(x)",
+      "dependencies": [
+        1,
+        0,
+        2
+      ],
+      "steps": [
+        [
+          ">",
+          "True"
+        ],
+        [
+          "abs",
+          "x"
+        ],
+        [
+          "select",
+          "x"
+        ],
+        [
+          "abs",
+          "fpAbs(x)"
+        ],
+        [
+          "select",
+          "fpAbs(x)"
+        ]
+      ],
+      "guard": [
+        "plus(x)",
+        "x>y"
+      ],
+      "proof": "binary32 unsat",
+      "unguarded": "counterexample"
+    },
+    {
+      "lhs": "fpAbs(If(x > y, If(x > y, fpAbs(x), y), y))",
+      "rhs": "fpAbs(x)",
+      "dependencies": [
+        1,
+        0,
+        2
+      ],
+      "steps": [
+        [
+          ">",
+          "True"
+        ],
+        [
+          "abs",
+          "x"
+        ],
+        [
+          "select",
+          "x"
+        ],
+        [
+          "select",
+          "x"
+        ],
+        [
+          "abs",
+          "fpAbs(x)"
+        ]
+      ],
+      "guard": [
+        "plus(x)",
+        "x>y"
+      ],
+      "proof": "binary32 unsat",
+      "unguarded": "counterexample"
+    },
+    {
+      "lhs": "If(x > y, If(x > y, If(x > y, fpAbs(x), y), y), y)",
+      "rhs": "x",
+      "dependencies": [
+        1,
+        0,
+        2
+      ],
+      "steps": [
+        [
+          ">",
+          "True"
+        ],
+        [
+          "abs",
+          "x"
+        ],
+        [
+          "select",
+          "x"
+        ],
+        [
+          "select",
+          "x"
+        ],
+        [
+          "select",
+          "x"
+        ]
+      ],
+      "guard": [
+        "plus(x)",
+        "x>y"
+      ],
+      "proof": "binary32 unsat",
+      "unguarded": "counterexample"
+    },
+    {
+      "lhs": "If(x > y, fpAbs(fpAbs(fpAbs(y))), y)",
+      "rhs": "fpAbs(y)",
+      "dependencies": [
+        1,
+        0,
+        2
+      ],
+      "steps": [
+        [
+          ">",
+          "True"
+        ],
+        [
+          "abs",
+          "fpAbs(y)"
+        ],
+        [
+          "abs",
+          "fpAbs(y)"
+        ],
+        [
+          "select",
+          "fpAbs(y)"
+        ]
+      ],
+      "guard": [
+        "plus(x)",
+        "x>y"
+      ],
+      "proof": "binary32 unsat",
+      "unguarded": "counterexample"
+    },
+    {
+      "lhs": "If(x > y, If(x > y, fpAbs(fpAbs(y)), y), y)",
+      "rhs": "fpAbs(y)",
+      "dependencies": [
+        1,
+        0,
+        2
+      ],
+      "steps": [
+        [
+          ">",
+          "True"
+        ],
+        [
+          "abs",
+          "fpAbs(y)"
+        ],
+        [
+          "select",
+          "fpAbs(y)"
+        ],
+        [
+          "select",
+          "fpAbs(y)"
+        ]
+      ],
+      "guard": [
+        "plus(x)",
+        "x>y"
+      ],
+      "proof": "binary32 unsat",
+      "unguarded": "counterexample"
+    },
+    {
+      "lhs": "If(x > y, fpAbs(If(x > y, fpAbs(y), y)), y)",
+      "rhs": "fpAbs(y)",
+      "dependencies": [
+        1,
+        2,
+        0
+      ],
+      "steps": [
+        [
+          ">",
+          "True"
+        ],
+        [
+          "select",
+          "fpAbs(y)"
+        ],
+        [
+          "abs",
+          "fpAbs(y)"
+        ],
+        [
+          "select",
+          "fpAbs(y)"
+        ]
+      ],
+      "guard": [
+        "plus(x)",
+        "x>y"
+      ],
+      "proof": "binary32 unsat",
+      "unguarded": "counterexample"
+    },
+    {
+      "lhs": "If(x > y, fpAbs(fpAbs(If(x > y, y, y))), y)",
+      "rhs": "fpAbs(y)",
+      "dependencies": [
+        1,
+        2,
+        0
+      ],
+      "steps": [
+        [
+          ">",
+          "True"
+        ],
+        [
+          "select",
+          "y"
+        ],
+        [
+          "abs",
+          "fpAbs(y)"
+        ],
+        [
+          "abs",
+          "fpAbs(y)"
+        ],
+        [
+          "select",
+          "fpAbs(y)"
+        ]
+      ],
+      "guard": [
+        "plus(x)",
+        "x>y"
+      ],
+      "proof": "binary32 unsat",
+      "unguarded": "counterexample"
+    }
+  ],
+  "cold": {
+    "counts": {
+      "calls": 32,
+      "timeout": 0,
+      "unknown": 0,
+      "counterexample": 24,
+      "hit": 0,
+      "proved": 8
+    },
+    "ms": 88.63410000049043
+  },
+  "cached": {
+    "counts": {
+      "calls": 8,
+      "timeout": 0,
+      "unknown": 0,
+      "counterexample": 0,
+      "hit": 24,
+      "proved": 8
+    },
+    "ms": 7.175999999162741
+  }
+}
