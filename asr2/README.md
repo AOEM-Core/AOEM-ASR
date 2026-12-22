@@ -22,3 +22,8 @@ light tree, path guiding, arbitrary OSL or complete Cycles integrator equivalenc
 The 41 scalar operations have corner and GLSL implementations. Hit evaluation is
 limited to supported color programs. Unsupported hit graphs may use corner values.
 No scene acceptance, GPU measurements, AOEM execution trace or cross-model tests yet.
+
+Candidate 09 adds 11 vector operations and channel assembly to resident color
+programs. Unsupported nodes with tracked image dependencies now fail export.
+The synthetic permutation compiled and passed spirv-val. This does not check
+scene export, numerical equivalence or rendered quality.

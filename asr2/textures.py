@@ -3,6 +3,14 @@
 from pathlib import Path
 import numpy as np
 
+VECTOR={
+    'ADD':'A+B','SUBTRACT':'A-B','MULTIPLY':'A*B',
+    'DIVIDE':'mix(A/mix(B,vec3(1),equal(B,vec3(0))),vec3(0),equal(B,vec3(0)))',
+    'SCALE':'A*B.x','DOT_PRODUCT':'dot(A,B)','CROSS_PRODUCT':'cross(A,B)',
+    'LENGTH':'length(A)','DISTANCE':'distance(A,B)','ABSOLUTE':'abs(A)',
+    'NORMALIZE':'(dot(A,A)>0.?normalize(A):vec3(0))'
+}
+
 def emit(programs,count):
     functions=[]
     for graph in programs:
@@ -35,6 +43,13 @@ def emit(programs,count):
             elif op=='math':
                 import scalar_nodes
                 rhs=scalar_nodes.glsl(args[0],[ref(k) for k in args[1:]])
+            elif op=='combine':
+                if len(args)!=3:raise ValueError('combine arity')
+                rhs='vec4('+','.join(ref(k)+'.x' for k in args)+',1.)'
+            elif op=='vector':
+                name,x,y=args
+                value=VECTOR[name].replace('A',ref(x)+'.xyz').replace('B',ref(y)+'.xyz')
+                rhs='vec4('+value+(')' if name in ('DOT_PRODUCT','DISTANCE','LENGTH') else ',1.)')
             elif op=='channel':
                 rhs=ref(args[0])+'.'+('rgba'[['Red','Green','Blue','Alpha'].index(args[1])]*4)
             else:raise ValueError('unsupported instruction')
@@ -69,7 +84,9 @@ class Baker:
         def resolve(sock):
             if not sock.is_linked:
                 val=sock.default_value
-                return intern(['constant',*(list(val) if hasattr(val,'__len__') else [float(val)]*4)])
+                v=list(val) if hasattr(val,'__len__') else [float(val)]*4
+                if len(v)==3:v.append(1.)
+                return intern(['constant',*v])
             src=sock.links[0].from_socket;n=src.node
             if n.mute:return visit(graph.bypass(src))
             if n.type=='GROUP':
@@ -87,6 +104,14 @@ class Baker:
             if n.type in ('RGB','VALUE'):
                 x=src.default_value
                 return intern(['constant',*(list(x) if n.type=='RGB' else [float(x)]*4)])
+            if n.type=='VECTOR_MATH' and n.operation in VECTOR:
+                a=visit(n.inputs[0])
+                b=a if n.operation in ('LENGTH','ABSOLUTE','NORMALIZE') else visit(n.inputs[3 if n.operation=='SCALE' else 1])
+                return intern(['vector',n.operation,a,b])
+            if n.type=='COMBXYZ' or (n.type=='COMBINE_COLOR' and n.mode=='RGB'):
+                return intern(['combine',*[visit(n.inputs[i]) for i in range(3)]])
+            if n.type=='SEPXYZ':
+                return intern(['channel',visit(n.inputs[0]),['Red','Green','Blue']['XYZ'.index(src.name)]])
             if n.type=='TEX_IMAGE' and n.image:
                 key=n.image.as_pointer()
                 if key not in self.images:
@@ -110,7 +135,10 @@ class Baker:
         key=(tuple(g.as_pointer() for g in graph.groups),pin.as_pointer())
         if key in self.memo:return self.memo[key]
         try:root=visit(pin)
-        except NotImplementedError:return 0
+        except NotImplementedError as exc:
+            if (key[0],pin.links[0].from_socket.as_pointer()) in graph.image_deps:
+                raise ValueError(f'unsupported hit program node {exc}') from exc
+            return 0
         if not any(i[0]=='texture' for i in ops):return 0
         if root!=len(ops)-1:raise ValueError('invalid graph root')
         if ops not in self.programs:self.programs.append(ops)

@@ -18,12 +18,14 @@ class Graph:
     def reset_storage(self):
         self.images={}
         self.active=set()
+        self.image_deps=set()
         self.cache={}
         self.loop=None
         self.groups=[]
 
     def begin(self,loop):
         self.cache.clear()
+        self.image_deps.clear()
         self.loop=loop
 
     def uv(self,name=None):
@@ -42,6 +44,8 @@ class Graph:
             self.active.add(key)
             try:self.cache[key]=self.output(src)
             finally:self.active.remove(key)
+        if src.node.type=='TEX_IMAGE':self.image_deps.add(key)
+        if key in self.image_deps:self.image_deps.update(self.active)
         x=self.cache[key]
         if pin.type=='RGBA' and np.isscalar(x):return [x,x,x,1.]
         if pin.type=='VALUE' and not np.isscalar(x):raise ValueError('explicit RGB to scalar conversion required')

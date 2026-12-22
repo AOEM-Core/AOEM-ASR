@@ -12,5 +12,9 @@ import scalar_nodes
 expressions=[['uv'],['texture',0,0,'REPEAT',True,False]]
 for name in scalar_nodes.ops:
     expressions.append(['math',name,*([len(expressions)-1]*scalar_nodes.arity(name))])
+import textures
+for name in textures.VECTOR:
+    expressions.append(['vector',name,len(expressions)-1,0])
+expressions.append(['combine',0,1,len(expressions)-1])
 rows=compile_program(Path(sys.argv[1]),limits,{0,1,2,3,4,5,6},out,media=[dict(lower=[-1]*3,upper=[1]*3,absorption=[0]*3,scattering=[1]*3,emission=[1]*3,anisotropy=0)],programs=[expressions],textures=1)
 rows.tofile(out/'states.bin')
