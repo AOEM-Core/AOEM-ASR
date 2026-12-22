@@ -44,3 +44,25 @@ with its supporting Rust definitions. The original Student checkout was not
 modified. On the all-feature compile, three fits yielded degree two. Both
 directional forms passed the symbolic guard and spirv-val accepted the module.
 This establishes a two-density rewrite only. No performance or image claim.
+
+## R01D-11 source-driven decisions
+
+The offline bridge selected degree one for two- and three-way balance and
+degree two for two- and three-way power MIS. The third coordinate was zero
+during discovery. The verifier checked all nonnegative real coordinates with
+positive sum, including partitions of unity. Balance candidates are compiler
+evidence only. Three-way power weights combine uniform optical mass, absorption
+and distinct extinction proposals for volume emission. This proposal set is
+specific to this renderer and does not implement Cycles equiangular sampling.
+
+For the recognized Cycles roulette return expression, invert the scalar
+probability numerically, discover its product degree and prove the rejection
+inequality for real uniform samples in [0,1). The shader retains the Cycles
+probability for survivor compensation. Floating point boundary decisions
+may differ. This does not establish whole-path equivalence.
+
+Added resident XYZ mapping for point, vector and texture transforms and named
+render UV selection. Secondary UV streams remain unsupported. The merged
+synthetic fragment module passed spirv-val (685196 bytes). No model or GPU
+acceptance run. Full control-flow synthesis, general nodes, light tree and
+guiding remain open.

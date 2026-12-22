@@ -43,6 +43,17 @@ def emit(programs,count):
             elif op=='math':
                 import scalar_nodes
                 rhs=scalar_nodes.glsl(args[0],[ref(k) for k in args[1:]])
+            elif op=='mapping':
+                mode,source,location,angles,scale=args
+                v,t,r,k=[ref(x)+'.xyz' for x in (source,location,angles,scale)]
+                lines.append(f'vec3 c{i}=cos({r}),s{i}=sin({r});')
+                lines.append(f'mat3 m{i}=mat3(c{i}.z,s{i}.z,0,-s{i}.z,c{i}.z,0,0,0,1)*mat3(c{i}.y,0,-s{i}.y,0,1,0,s{i}.y,0,c{i}.y)*mat3(1,0,0,0,c{i}.x,s{i}.x,0,-s{i}.x,c{i}.x);')
+                value=f'm{i}*({v}*{k})'
+                if mode=='POINT':value+='+'+t
+                elif mode=='TEXTURE':
+                    value=f'mix(transpose(m{i})*({v}-{t})/mix({k},vec3(1),equal({k},vec3(0))),vec3(0),equal({k},vec3(0)))'
+                elif mode!='VECTOR':raise ValueError(mode)
+                rhs='vec4('+value+',1.)'
             elif op=='combine':
                 if len(args)!=3:raise ValueError('combine arity')
                 rhs='vec4('+','.join(ref(k)+'.x' for k in args)+',1.)'
@@ -55,7 +66,7 @@ def emit(programs,count):
             else:raise ValueError('unsupported instruction')
             lines.append('vec4 n%d=%s;'%(i,rhs))
         if not lines:raise ValueError('empty graph')
-        functions.append('case %du:{%s return n%d.rgb;}'%(len(functions)+1,'\n'.join(lines),len(lines)-1))
+        functions.append('case %du:{%s return n%d.rgb;}'%(len(functions)+1,'\n'.join(lines),len(graph)-1))
     return (Path(__file__).with_name('texture.glsl').read_text(encoding='utf-8-sig')
             .replace('COLOR_FUNCTIONS','\n'.join(functions)))
 
@@ -100,6 +111,12 @@ class Baker:
                 try:return visit(next(s for s in parent.inputs if s.identifier==src.identifier))
                 finally:groups.append(parent)
             if n.type=='TEX_COORD' and src.name=='UV':return intern(['uv'])
+            if n.type=='UVMAP':
+                if n.uv_map and not graph.mesh.uv_layers[n.uv_map].active_render:
+                    raise ValueError('secondary UV set needs a separate resident stream')
+                return intern(['uv'])
+            if n.type=='MAPPING':
+                return intern(['mapping',n.vector_type,*[visit(n.inputs[i]) for i in range(4)]])
             if n.type=='REROUTE':return visit(n.inputs[0])
             if n.type in ('RGB','VALUE'):
                 x=src.default_value

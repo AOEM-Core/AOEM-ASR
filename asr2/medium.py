@@ -9,6 +9,7 @@ def lower(read,body,translate,media,limits,report):
     mis=body(read('sample/mis.h'),'power_heuristic')
     import mis_search
     mis=mis_search.lower(mis,report)
+    code=code.replace('MIS_TRIPLE',mis_search.family(read('sample/mis.h'),body,report))
     sample=read('light/sample.h')
     if not all('power_heuristic('+a+')' in sample for a in ('forward_pdf, nee_pdf','nee_pdf, forward_pdf')):raise ValueError('MIS convention')
     vol=read('closure/volume_util.h')

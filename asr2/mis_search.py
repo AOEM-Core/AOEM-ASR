@@ -48,3 +48,47 @@ def lower(source,report):
     report['mis_search']=dict(domain='finite nonnegative PDFs with positive sum, real arithmetic',proofs=proofs,choices=records)
     return ('if(a>=b){float r=b/a;return '+records[0]['formula']+';}'
             'float r=a/b;return '+records[1]['formula']+';')
+
+def multi(source, count, report):
+    """Discover a homogeneous density exponent, then prove the full simplex."""
+    import csd_bridge
+    tree=ast.parse(re.fullmatch(r'\s*return\s+([^;]+);\s*',source)[1],mode='eval').body
+    def evaluate(t,values):
+        if isinstance(t,ast.Name):return values['abc'.index(t.id)]
+        if not isinstance(t,ast.BinOp):raise ValueError('unsupported density expression')
+        a=evaluate(t.left,values)
+        b=evaluate(t.right,values)
+        if isinstance(t.op,ast.Add):return a+b
+        if isinstance(t.op,ast.Mult):return a*b
+        if isinstance(t.op,ast.Div):return a/b
+        raise ValueError('unknown density operation')
+    proposed=csd_bridge.discover(lambda a,b:evaluate(tree,[a,b]+[0.]*(count-2)),report)
+    xs=list(z.Reals('a b c'))[:count]
+    domain=z.And(*[x>=0 for x in xs],sum(xs)>0)
+    weights=[evaluate(tree,xs[i:]+xs[:i]) for i in range(count)]
+    def power(x,n):
+        y=x
+        for _ in range(n-1):y*=x
+        return y
+    for n in dict.fromkeys([proposed,1,2]):
+        if not n:continue
+        terms=[power(x,n) for x in xs]
+        theorem=z.Implies(domain,z.And(sum(weights)==1,*[
+            weights[i]*sum(terms)==terms[i] for i in range(count)]))
+        solver=z.SolverFor('QF_NRA')
+        solver.add(z.Not(theorem))
+        if solver.check()!=z.unsat:continue
+        report['proof']=control.prove(theorem)
+        report['degree']=n
+        report['csd']['accepted']=n==proposed
+        return n
+    raise ValueError('unverified MIS law')
+
+
+def family(header,body,report):
+    bank=report['density_laws']={}
+    for name in ('balance_heuristic','balance_heuristic_3','power_heuristic_3'):
+        bank[name]={}
+        multi(body(header,name),3 if name.endswith('_3') else 2,bank[name])
+    n=bank['power_heuristic_3']['degree']
+    return 'vec3 v='+'*'.join(['q']*n)+';return v/dot(v,vec3(1));'

@@ -1,3 +1,9 @@
+vec3 densityWeights(vec3 pdf){
+ float peak=max(pdf.x,max(pdf.y,pdf.z));
+ if(peak<=0.)return vec3(0);
+ vec3 q=pdf/peak;
+ MIS_TRIPLE
+}
 float mis(float a,float b){
  float scale=max(a,b);if(scale<=0.)return 0.;
  if(isinf(scale))return isinf(a)?1.:0.;
@@ -190,20 +196,22 @@ bool advancePath(inout vec3 p,inout vec3 d,vec3 sun,inout uint rng,inout int tra
       float picked;
       float mass=mediumDistance(j,m,p,d,t,INF,picked);
       if(mass<=0.)continue;
-      // Both densities use integrated density as the integration variable.
-      // Scattering survival is sampled by the outer free-flight loop.
-      float rate=m.absorb[channel], uniformPdf=1./mass;
-      for(int strategy=0;strategy<2;strategy++){
+      // Integrate over optical mass. The outer flight already accounts for scattering survival.
+      // Uniform, absorption and extinction proposals share the same measure.
+      float rate=m.absorb[channel], extinction=rate+m.scatter[channel];
+      bool distinct=extinction>rate && rate>0.;
+      vec3 rates=vec3(0.,rate>0.?rate:extinction,distinct?extinction:0.);
+      for(int strategy=0;strategy<3;strategy++){
+         if(strategy!=0 && rates[strategy]<=0.)continue;
          float u=sample1(rng);
-         if(strategy==1 && rate<=0.)break;
-         float x=strategy==0?u*mass:free_path(u,rate);
+         float x=strategy==0?u*mass:free_path(u,rates[strategy]);
          if(x>=mass)continue;
-         float exponentialPdf=rate*exp(-rate*x);
-         float own=strategy==0?uniformPdf:exponentialPdf;
-         float other=strategy==0?exponentialPdf:uniformPdf;
+         vec3 pdf=rates*exp(-rates*x);
+         pdf.x=1./mass;
+         float own=pdf[strategy];
          if(own<=0.)continue;
          mediumDistance(j,m,p,d,t,x,picked);
-         if(picked<INF)L+=throughput*m.emission*transmittance(p,d,picked,false)*(mis(own,other)/own);
+         if(picked<INF)L+=throughput*m.emission*transmittance(p,d,picked,false)*(densityWeights(pdf)[strategy]/own);
       }
    }
    throughput*=transmittance(p,d,t,false);

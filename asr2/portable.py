@@ -44,6 +44,10 @@ def compile_program(kernel,limits,classes,out,blocks=None,media=(),programs=(),t
     s=(here/'transport.frag.in').read_text(encoding='utf-8-sig')
     walk=re.search(r'#define BSSRDF_MAX_BOUNCES\s+(\d+)',read('types.h'))[1]
     lib=(here/'closures.glsl').read_text(encoding='utf-8-sig')
+    import roulette
+    old_rr='float prob=RR_PROB;\n       if(sample1(rng)>=prob)break;\n       throughput/=prob;'
+    if s.count(old_rr)!=1:raise ValueError('roulette site mismatch')
+    s=s.replace(old_rr,roulette.roulette(prob,rr,report))
     import lower
     polarized=body(util,'fresnel_dielectric_polarized')
     airy=body(util,'iridescence_airy_summation_channel')
