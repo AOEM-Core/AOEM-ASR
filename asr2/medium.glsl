@@ -116,6 +116,7 @@ vec3 sky(vec3 p,vec3 d,uint skip,inout uint rng){
 uvec2 lightRange(){
  return floatBitsToUint(buf[pc.bank.x-1u-uint(findLSB(pc.mat.w))].xy);
 }
+LIGHT_PROGRAM
 float microPdf(vec3 o,vec3 i,vec2 widths,bool transmit,float eta){
  if(o.z<=0.||min(widths.x,widths.y)<=0.)return 0.;
  bool refracting=i.z<0.;
@@ -136,8 +137,8 @@ float microPdf(vec3 o,vec3 i,vec2 widths,bool transmit,float eta){
 float areaPdf(uvec3 ids,float dist,vec3 d){
  vec3 x=point(ids.x);
  float areaCos=abs(dot(cross(point(ids.y)-x,point(ids.z)-x),d))*.5;
- float norm=areaCos*float(lightRange().y);
- return norm>0.?dist*dist/norm:0.;
+ float norm=areaCos;
+ return norm>0.?lightMass(ids)*dist*dist/norm:0.;
 }
 vec3 emissionAt(uvec3 ids,vec3 w){
  uvec3 a=floatBitsToUint(vec3(buf[pc.geo.x+ids.x].w,buf[pc.geo.x+ids.y].w,buf[pc.geo.x+ids.z].w));
@@ -150,7 +151,7 @@ vec3 areaSample(vec3 origin,out vec3 l,out float pdf,inout uint rng,uint skip){
  uvec2 lights=lightRange();
  pdf=0.;l=vec3(0);
  if(lights.y==0u)return vec3(0);
- uint pick=min(lights.y-1u,uint(sample1(rng)*float(lights.y)));
+ uint pick=chooseLight(lights,rng);
  uvec3 ids=floatBitsToUint(buf[lights.x+pick].xyz);
  float a=sqrt(sample1(rng)),b=sample1(rng);
  vec3 dest=(1.-a)*point(ids.x)+a*((1.-b)*point(ids.y)+b*point(ids.z));
@@ -166,13 +167,13 @@ vec3 areaSample(vec3 origin,out vec3 l,out float pdf,inout uint rng,uint skip){
 vec3 diffuseSky(vec3 p,vec3 N,vec3 wi,vec3 color,float rough,inout uint seed){
  vec3 direction;float pdf;
  vec3 result=areaSample(offsetPoint(p,N),direction,pdf,seed,0xffffffffu);
- if(pdf>0.)result*=color*roughDiffuse(color,rough,N,wi,direction)*mis(pdf,max(0.,dot(N,direction))/PI)/pdf;
+ if(pdf>0.)result*=color*roughDiffuse(color,rough,N,wi,direction)*mis(pdf,diffusePdf(p,N,direction))/pdf;
  else result=vec3(0);
  vec3 l=sphere(seed);
  float cosine=dot(N,l);
  if(cosine<=0.)return result;
  vec3 Li=sky(offsetPoint(p,N),l,0xffffffffu,seed);
- return result+color*roughDiffuse(color,rough,N,wi,l)*Li*mis(spherePDF,cosine/PI)/spherePDF;
+ return result+color*roughDiffuse(color,rough,N,wi,l)*Li*mis(spherePDF,diffusePdf(p,N,l))/spherePDF;
 }
 bool advancePath(inout vec3 p,inout vec3 d,vec3 sun,inout uint rng,inout int transparent,
   inout int volumes,int channel,int bounce,ivec3 surfaceCounts,uint skip,float forwardPdf,out float emissionWeight,
@@ -201,13 +202,24 @@ bool advancePath(inout vec3 p,inout vec3 d,vec3 sun,inout uint rng,inout int tra
       float rate=m.absorb[channel], extinction=rate+m.scatter[channel];
       bool distinct=extinction>rate && rate>0.;
       vec3 rates=vec3(0.,rate>0.?rate:extinction,distinct?extinction:0.);
+      uvec2 tree=lightRange();
+      uint directory=floatBitsToUint(buf[pc.bank.x-1u-uint(findLSB(pc.mat.w))].z);
+      uvec4 layoutInfo=floatBitsToUint(buf[directory+uint(j)]);
+      bool angular=false;
+      vec4 params=vec4(0);
+      if(tree.y>0u && layoutInfo.y==0u && layoutInfo.z==0u){
+         vec3 center=centerLight(tree,chooseLight(tree,rng));
+         angular=angularRange(center-(p+d*segment(m,p,d,t).x),d,mass,params);
+      }
       for(int strategy=0;strategy<3;strategy++){
-         if(strategy!=0 && rates[strategy]<=0.)continue;
+         bool useAngle=angular && strategy==2;
+         if(!useAngle && strategy!=0 && rates[strategy]<=0.)continue;
          float u=sample1(rng);
-         float x=strategy==0?u*mass:free_path(u,rates[strategy]);
+         float x=useAngle?angularSample(params,u,mass):(strategy==0?u*mass:free_path(u,rates[strategy]));
          if(x>=mass)continue;
          vec3 pdf=rates*exp(-rates*x);
          pdf.x=1./mass;
+         if(angular)pdf.z=angularDensity(params,x);
          float own=pdf[strategy];
          if(own<=0.)continue;
          mediumDistance(j,m,p,d,t,x,picked);

@@ -66,3 +66,27 @@ render UV selection. Secondary UV streams remain unsupported. The merged
 synthetic fragment module passed spirv-val (685196 bytes). No model or GPU
 acceptance run. Full control-flow synthesis, general nodes, light tree and
 guiding remain open.
+
+## R01D-12 transport candidate
+
+Recompile the whole bundle. Emissive triangle records now carry integer cumulative
+selection boundaries in lane four. Peak area over poses and mean emitted power
+determine weights with a guaranteed bucket per active face. Sampling and reverse
+PDF lookup use binary search over the same resident distribution. This is a
+static distribution rather than the spatial, receiver-dependent Cycles light tree.
+Diffuse continuation mixes equal-count cosine proposals about the normal and
+a weighted median emitter direction. Both direct and continuation PDFs account
+for the mixture. No learned history or OpenPGL state is present.
+
+For uniform box emission only, condition the third distance proposal on an
+emitter centroid. Extract the angle bounds, degeneracy threshold, inverse and
+density from shade_volume.h. The private solver proposed degree two after
+three fits on the normalized reciprocal density. Z3 checked the resulting
+identity for positive distance and angle and unrestricted signed offsets.
+The physical proposal selection and shader driver remain authored logic.
+This is not a general equiangular direct scattering implementation.
+
+RGB ramp hit programs support linear, ease and constant interpolation with
+strictly increasing positions. Arbitrary shader graphs remain unsupported.
+Combined compile passed spirv-val at 728220 fragment bytes. No GPU timing,
+scene export, visual comparison or numerical acceptance has been performed.

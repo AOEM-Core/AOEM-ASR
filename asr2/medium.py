@@ -6,6 +6,10 @@ import control,machine
 
 def lower(read,body,translate,media,limits,report):
     code=Path(__file__).with_name('medium.glsl').read_text(encoding='utf-8-sig')
+    lights=Path(__file__).with_name('lights.glsl').read_text()
+    code=code.replace('LIGHT_PROGRAM',lights.replace('RNG_STEP','LIGHT_STEP'))
+    import angular
+    code=angular.lower(read,body,report)+code
     mis=body(read('sample/mis.h'),'power_heuristic')
     import mis_search
     mis=mis_search.lower(mis,report)

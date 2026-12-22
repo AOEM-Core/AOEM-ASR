@@ -25,6 +25,23 @@ def emit(programs,count):
                 if a.shape!=(4,) or not np.isfinite(a).all():raise ValueError('graph constant')
                 rhs='vec4('+','.join(repr(float(x)) for x in a)+')'
             elif op=='uv':rhs='vec4(uv,0.,1.)'
+            elif op=='ramp':
+                source,mode,alpha,stops=args
+                x=ref(source)+'.x'
+                if not 1<=len(stops)<=32:raise ValueError('ramp length')
+                rhs=ref(stops[0][1])
+                prev=None
+                for pos,slot in stops:
+                    if not 0<=pos<=1 or (prev is not None and pos<=prev):raise ValueError('ramp order')
+                    if prev is not None:
+                        lo,hi=repr(float(prev)),repr(float(pos))
+                        if mode=='LINEAR':t=f'clamp(({x}-{lo})/({hi}-{lo}),0.,1.)'
+                        elif mode=='EASE':t=f'smoothstep({lo},{hi},{x})'
+                        elif mode=='CONSTANT':t=f'step({hi},{x})'
+                        else:raise ValueError('ramp interpolation')
+                        rhs=f'mix({rhs},{ref(slot)},{t})'
+                    prev=pos
+                if alpha:rhs+='.wwww'
             elif op=='texture':
                 k,coord,extension,linear,alpha=args
                 if type(k)!=int or not 0<=k<count:raise ValueError('image slot')
@@ -121,6 +138,11 @@ class Baker:
             if n.type in ('RGB','VALUE'):
                 x=src.default_value
                 return intern(['constant',*(list(x) if n.type=='RGB' else [float(x)]*4)])
+            if n.type=='VALTORGB':
+                ramp=n.color_ramp
+                if ramp.color_mode!='RGB':raise NotImplementedError(ramp.color_mode)
+                stops=tuple((float(e.position),intern(['constant',*e.color])) for e in ramp.elements)
+                return intern(['ramp',visit(n.inputs[0]),ramp.interpolation,src.name=='Alpha',stops])
             if n.type=='VECTOR_MATH' and n.operation in VECTOR:
                 a=visit(n.inputs[0])
                 b=a if n.operation in ('LENGTH','ABSOLUTE','NORMALIZE') else visit(n.inputs[3 if n.operation=='SCALE' else 1])

@@ -82,7 +82,7 @@ def compile_program(kernel,limits,classes,out,blocks=None,media=(),programs=(),t
     if 'row[' in s or 'state<0' in s:raise ValueError('partial joint control lowering')
     rows=[]
     if type(alpha_limit)!=int or not 0<=alpha_limit<2**31:raise ValueError('transparent_max_bounce')
-    for k,v in dict(ALPHA_LIMIT=alpha_limit,WALK_LIMIT=walk,TRIANGLE=triangle,OPTICS=translate(optics),RNG_STEP=step,RR_PROB=rr,INITIAL=plan['initial'],LIMIT=limits['max_bounce'],EPSILON=float(np.finfo('f').eps),PI=translate('M_PI_F')).items():
+    for k,v in dict(ALPHA_LIMIT=alpha_limit,WALK_LIMIT=walk,TRIANGLE=triangle,OPTICS=translate(optics),LIGHT_STEP=step.replace("state","rng"),RNG_STEP=step,RR_PROB=rr,INITIAL=plan['initial'],LIMIT=limits['max_bounce'],EPSILON=float(np.finfo('f').eps),PI=translate('M_PI_F')).items():
         s=re.sub(r'\b'+k+r'\b',lambda m:str(v),s)
     if not has_walk:
         s=s.replace('bool enteredWalk=sample1(rng)<skin.w;', 'bool enteredWalk=false;')
@@ -230,6 +230,10 @@ def compile_scene(spec,root,out,kernel):
         emit=np.zeros(len(table),dtype=bool)
         for start,group in zip(starts,groups):
             emit[start]=any(w>0 and max(m['radiance'])>0 for w,m in group)
+        import lights
+        power=np.zeros(len(table))
+        for start,group in zip(starts,groups):
+            power[start]=sum(w*sum(m['radiance']) for w,m in group)
         medium_ranges=[]
         for med in spec.get('media',[]):
             values=np.asarray(med.get('boundary',[]),dtype='<f4')
@@ -256,7 +260,7 @@ def compile_scene(spec,root,out,kernel):
         ranges=[]
         for tri in tris:
             faces=np.unique(tri[np.any(emit[index[tri]],axis=1)],axis=0)
-            ptr=push(np.pad(faces.astype('<u4'),((0,0),(0,1)))) if len(faces) else 0
+            ptr=push(lights.build(faces,pos,power[index])) if len(faces) else 0
             ranges.append([ptr,len(faces),directory,image_table])
         push(np.asarray(ranges[::-1],'<u4'))
         cam=push(np.asarray([[*((low+high)/2),size],[*spec['environment'],0]],dtype='<f4'))
