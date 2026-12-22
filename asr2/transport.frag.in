@@ -276,7 +276,7 @@ void main(){
  uint index=uint(gl_FragCoord.y)*1920u+uint(gl_FragCoord.x);
  if(pc.pose.w==3.){
     vec3 c=max(buf[pc.bank.z+index].rgb,vec3(0));
-    pixel=vec4(mix(12.92*c,1.055*pow(c,vec3(1./2.4))-.055,greaterThan(c,vec3(.0031308))),1.);
+    pixel=vec4(c,1.); // Window blit handles linear to sRGB.
     return;
  }
  if(pc.pose.w!=0.)discard;

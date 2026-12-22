@@ -122,3 +122,14 @@ A separate one-frame diagnostic readback after accumulation had finite pixels.
 These numbers exclude presentation and are not digital-human benchmarks.
 Full material coverage, whole-integrator synthesis and matched Cycles validation
 are still open. No release acceptance or performance claim for other scenes.
+
+## R01D-16 viewer correction
+
+Mirrored return segments use the same endpoint order as the outgoing segment,
+with inverted blend factor. A full asset compatibility diagnostic had previously
+lost the Vulkan device at the closed endpoint. The failure did not recur in a
+576-frame retry or the subsequent 192-frame candidate run. Cause remains
+unconfirmed. These were offscreen runs, not sustained performance acceptance.
+The version 2 post pass now outputs linear values to the float attachment since
+the viewer blits to an sRGB swapchain. Recompile version 2 assets to apply it.
+Do not infer v2 integrator performance from compatibility bundles.
