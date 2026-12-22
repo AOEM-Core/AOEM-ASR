@@ -17,12 +17,20 @@ def lower(source,report):
     w=symbolic(expr,a,b)
     domain=z.And(a>=0,b>=0,a+b>0)
     proofs={'partition':control.prove(z.Implies(domain,w+symbolic(expr,b,a)==1))}
+    import csd_bridge
+    degree=csd_bridge.discover(lambda x,y:symbolic(expr,x,y),report)
     records=[]
     for first in (True,False):
         large,small=(a,b) if first else (b,a)
         side=z.And(domain,large>=small)
         ratio=small/large
         options=[('0.',0),('1.',1),('r',ratio)]
+        if degree:
+            term='*'.join(['r']*degree)
+            numerator='1.' if first else '('+term+')'
+            product=ratio
+            for _ in range(degree-1):product*=ratio
+            options.insert(0,(numerator+'/(1.+('+term+'))',(1 if first else product)/(1+product)))
         power=ratio
         for n in range(1,5):
             term='*'.join(['r']*n)
@@ -35,6 +43,8 @@ def lower(source,report):
             records.append(dict(formula=code,attempts=trial,proof=control.prove(z.Implies(side,w==y))))
             break
         else:raise ValueError('no equivalent MIS form')
+    if degree:
+        report['csd']['accepted']=all(r['attempts']==1 for r in records)
     report['mis_search']=dict(domain='finite nonnegative PDFs with positive sum, real arithmetic',proofs=proofs,choices=records)
     return ('if(a>=b){float r=b/a;return '+records[0]['formula']+';}'
             'float r=a/b;return '+records[1]['formula']+';')

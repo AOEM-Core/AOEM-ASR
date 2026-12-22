@@ -14,8 +14,7 @@ be used as a scene. The third command takes the scene description from export_sc
 The host accepts the resulting scene.asr as argument. Do not distribute generated shader
 sources or upstream assets without reviewing their licenses.
 
-The offline compiler uses P06D and Z3. Student CGE-064 fragments::fit is crate-private
-and is not invoked. The shared guard covers surface and volume count limits in the
+The offline compiler uses P06D and Z3. An optional external offline process can invoke the private Student solver. The shared guard covers surface and volume count limits in the
 lowered event model. The estimator and driver still use authored templates. The two
 emission distance proposals operate on integrated density. No equiangular light sampler,
 light tree, path guiding, arbitrary OSL or complete Cycles integrator equivalence.
@@ -27,3 +26,21 @@ Candidate 09 adds 11 vector operations and channel assembly to resident color
 programs. Unsupported nodes with tracked image dependencies now fail export.
 The synthetic permutation compiled and passed spirv-val. This does not check
 scene export, numerical equivalence or rendered quality.
+
+## R01D-10 offline search boundary
+
+Set ASR_CSD_EXE to a trusted local executable. The compiler sends a JSON array
+of 64 [ratio, relative weight] pairs on stdin. No model, file names or material
+data are sent. The process returns a JSON object with fits and a nullable program.
+The accepted subset is a v1 single-term product of input zero with keys [1].
+Only topology is reused. The fitted outer scale and intercept are discarded.
+Each reconstructed weight has to pass the original source equivalence check.
+See compiler.json csd.invoked and csd.accepted to distinguish fallback.
+Unset the variable to use the original local enumeration. A process failure
+aborts compilation. The viewer has no search process dependency.
+
+The private adapter compiled the continuous fragments module at bc35116b
+with its supporting Rust definitions. The original Student checkout was not
+modified. On the all-feature compile, three fits yielded degree two. Both
+directional forms passed the symbolic guard and spirv-val accepted the module.
+This establishes a two-density rewrite only. No performance or image claim.
