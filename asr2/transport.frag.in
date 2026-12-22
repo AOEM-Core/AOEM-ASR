@@ -1,0 +1,298 @@
+#version 450
+layout(std430,set=0,binding=0) readonly buffer Scene{vec4 buf[];};
+layout(push_constant) uniform Control{vec4 pose,camera,light,tint;uvec4 geo,mat,bank,draw;}pc;
+layout(location=0) out vec4 pixel;
+#define INF uintBitsToFloat(0x7f7fffffu)
+vec3 point(uint id){return mix(buf[pc.geo.x+id].xyz,buf[pc.geo.y+id].xyz,pc.pose.z);}
+float sample1(inout uint state){
+ state=RNG_STEP;
+ return min(float(state)/float(0xffffffffu),uintBitsToFloat(0x3f7fffffu));
+}
+float tri(vec3 ray_P,vec3 ray_D,vec3 tri_a,vec3 tri_b,vec3 tri_c){
+ TRIANGLE
+ return t>0.?t:INF;
+}
+uvec3 hitIds;
+vec3 hitWeights;
+vec4 interp(uvec3 slots,vec3 w){
+ vec4 a=buf[slots.x],b=buf[slots.y],c=buf[slots.z];
+ return mix(w.x*a+w.y*b+w.z*c,a,bvec4(equal(a,b).x&&equal(a,c).x,equal(a,b).y&&equal(a,c).y,equal(a,b).z&&equal(a,c).z,equal(a,b).w&&equal(a,c).w));
+}
+float traceRegion(vec3 p,vec3 d,out vec3 normal,out uint object,uint region,uint skip){
+ float best=INF;
+ vec3 inv=1./mix(d,vec3(uintBitsToFloat(0x00800000u)),equal(d,vec3(0)));
+ uint rootA=pc.mat.x+uint(pc.pose.x)*2u*pc.mat.y,rootB=pc.mat.x+uint(pc.pose.y)*2u*pc.mat.y;
+ for(uint k=0u;k<pc.mat.y;){
+   vec4 a=buf[rootA+2u*k],b=buf[rootA+2u*k+1u];
+   vec3 l=mix(a.xyz,buf[rootB+2u*k].xyz,pc.pose.z);
+   vec3 h=mix(b.xyz,buf[rootB+2u*k+1u].xyz,pc.pose.z);
+   vec3 s=(l-p)*inv,t=(h-p)*inv;
+   vec3 lo=min(s,t),hi=max(s,t);
+   if(max(0.,max(lo.x,max(lo.y,lo.z)))>min(best,min(hi.x,min(hi.y,hi.z)))){k=floatBitsToUint(a.w);continue;}
+   k++;
+   uint enc=floatBitsToUint(b.w);
+   for(uint j=0u;j<(enc&15u);j++){
+      uvec4 face=floatBitsToUint(buf[pc.mat.z+(enc>>4u)+j]);
+      if((face.w&pc.mat.w)==0u)continue;
+      if(skip!=0xffffffffu&&floatBitsToUint(buf[pc.geo.z+face.x].w)==skip)continue;
+      if(region!=0xffffffffu&&floatBitsToUint(buf[pc.geo.z+face.x].w)!=region)continue;
+      vec3 x=point(face.x),y=point(face.y),z=point(face.z);
+      float v=tri(p,d,x,y,z);
+      if(v<best){best=v;normal=normalize(cross(y-x,z-x));object=face.x;
+       hitIds=face.xyz;
+       vec3 q=p+v*d;
+       vec3 scale=cross(y-x,z-x);
+       vec3 weights=max(vec3(0),vec3(dot(cross(y-q,z-q),scale),dot(cross(z-q,x-q),scale),dot(cross(x-q,y-q),scale)));
+       hitWeights=weights/max(dot(weights,vec3(1)),uintBitsToFloat(0x00800000u));}
+   }
+ }
+ return best;
+}
+OPTICS
+vec3 offsetPoint(vec3 p,vec3 n){
+ return p+n*(4.*EPSILON*max(max(abs(p.x),abs(p.y)),max(abs(p.z),buf[pc.bank.x].w)));
+}
+float query(vec3 p,vec3 d,out vec3 normal,out uint object){return traceRegion(p,d,normal,object,0xffffffffu,0xffffffffu);}
+LIBRARY
+float visibleHit(vec3 origin,vec3 d,out vec3 normal,out uint id,uint skip,inout uint rng,inout int transparent){
+ float total=0.;
+ for(int i=0;i<=ALPHA_LIMIT;i++){
+   float t=traceRegion(origin,d,normal,id,0xffffffffu,skip);
+   if(t==INF)return INF;
+   total+=t;
+   if(buf[pc.geo.w+2u*id].a!=4.)return total;
+   uvec3 a=floatBitsToUint(vec3(buf[pc.geo.x+hitIds.x].w,buf[pc.geo.x+hitIds.y].w,buf[pc.geo.x+hitIds.z].w));
+   float alpha=interp(a+6u,hitWeights).w;
+   if(alpha>=1.||sample1(rng)<alpha)return total;
+   if(transparent>=ALPHA_LIMIT)return -1.;
+   transparent++;
+   vec3 q=origin+t*d;
+   origin=offsetPoint(q,d);
+   total+=dot(origin-q,d);
+ }
+ return -1.;
+}
+bool clearSun(vec3 p,vec3 d,uint skip,inout uint rng){
+ int depth=0;vec3 n;uint id;
+ return visibleHit(p,d,n,id,skip,rng,depth)==INF;
+}
+vec3 shadingNormal(vec3 geometric){
+ vec3 sn=mix(interp(pc.geo.z+uint(pc.pose.x)*pc.draw.z+hitIds,hitWeights).xyz,interp(pc.geo.z+uint(pc.pose.y)*pc.draw.z+hitIds,hitWeights).xyz,pc.pose.z);
+ return dot(sn,geometric)>0.?normalize(sn):geometric;
+}
+COLOR_PROGRAM
+MEDIUM_PROGRAM
+vec3 integrate(vec3 p,vec3 d,vec3 sun,uint rng){
+ int transparent=0;
+ uint id;vec3 n;
+ vec3 L=vec3(0),throughput=vec3(1);
+ int volumes=0,channel=0;
+ if(SELECT_CHANNEL){
+   channel=min(2,int(3.*sample1(rng)));throughput=vec3(0);throughput[channel]=3.;
+ }
+ float emissionWeight;
+ if(!advancePath(p,d,sun,rng,transparent,volumes,channel,0,ivec3(0),0xffffffffu,0.,emissionWeight,L,throughput,n,id))return L;
+ uvec3 ids=hitIds;vec3 w=hitWeights;
+
+ int state=INITIAL;
+ for(int bounce=0;bounce<=LIMIT;bounce++){
+    uvec3 addr=floatBitsToUint(vec3(buf[pc.geo.x+ids.x].w,buf[pc.geo.x+ids.y].w,buf[pc.geo.x+ids.z].w));
+    vec3 info=interp(addr+10u,w).xyz;
+    if(MAX_COMPONENTS>1&&info.z>1.){
+        float choice=sample1(rng)*info.y;
+        float cumulative=0.;
+        uvec3 selected=addr;
+        for(int j=0;j<MAX_COMPONENTS&&j<int(info.z);j++){
+           uvec3 candidate=addr+11u*uint(j);
+           float mass=interp(candidate+10u,w).x;
+           if(mass<=0.)continue;
+           selected=candidate;
+           cumulative+=mass;
+           if(choice<cumulative)break;
+        }
+        addr=selected;
+        throughput*=info.y;
+    }
+    vec4 al=interp(addr+8u,w),em=interp(addr+9u,w);
+    al.a=buf[addr.x+8u].a;
+    uint colorCode=uint(buf[addr.x+10u].w);
+    if(colorCode!=0u){
+       uvec3 uvSlots=pc.geo.w-pc.geo.z+ids;
+       vec2 uv=mix(interp(uvSlots+uint(pc.pose.x)*pc.draw.z,w).xy,interp(uvSlots+uint(pc.pose.y)*pc.draw.z,w).xy,pc.pose.z);
+       al.rgb=evaluateColor(colorCode,uv,al.rgb);
+    }
+    L+=throughput*emissionWeight*em.rgb;
+    if(state<0||bounce+volumes>=LIMIT||al.a==3.)break;
+    bool entering=dot(n,d)<0.;
+    vec3 N=entering?n:-n;
+    uvec4 row=floatBitsToUint(buf[pc.bank.y+uint(state)]);
+    if(row.x!=0u){
+       float prob=RR_PROB;
+       if(sample1(rng)>=prob)break;
+       throughput/=prob;
+    }
+    float forwardPdf=0.;
+    int event=0;uint skip=0xffffffffu;
+    vec4 B=interp(addr,w);
+    if(al.a>=5.){
+       vec4 axis=mix(interp(pc.draw.w+uint(pc.pose.x)*pc.draw.z+ids,w),interp(pc.draw.w+uint(pc.pose.y)*pc.draw.z+ids,w),pc.pose.z);
+       vec3 T=normalize(axis.xyz);
+       uvec3 section=pc.geo.w-pc.geo.z+ids;
+       vec4 profile=mix(interp(section+uint(pc.pose.x)*pc.draw.z,w),interp(section+uint(pc.pose.y)*pc.draw.z,w),pc.pose.z);
+       float coverage=bounce==0&&profile.w>0.?buf[pc.bank.x].w/(1080.*pc.camera.z*profile.w):1.;
+       skip=floatBitsToUint(buf[pc.geo.z+id].w);
+       float variance=interp(addr+1u,w).x;
+       vec3 dummy;uint hit;
+       if(clearSun(offsetPoint(p,dot(N,sun)>0.?N:-N),sun,skip,rng))
+          L+=throughput*pc.tint.rgb*pc.light.y*transmittance(p,sun,INF,true)*fiberResponse(interp(addr+2u,w),profile.xyz,coverage,rng,al.a==6.,interp(addr+1u,w).yzw,n,al.rgb,B,variance,axis.w,em.w,T,-d,sun);
+       for(int lightKind=0;lightKind<2;lightKind++){
+          float q;vec3 l,Li;
+          if(lightKind==0){l=sphere(rng);q=spherePDF;Li=sky(offsetPoint(p,dot(N,l)>0.?N:-N),l,skip,rng);}
+          else Li=areaSample(p,l,q,rng,skip);
+          if(q>0.&&any(greaterThan(Li,vec3(0)))){
+             vec3 response=fiberResponse(interp(addr+2u,w),profile.xyz,coverage,rng,al.a==6.,interp(addr+1u,w).yzw,n,al.rgb,B,variance,axis.w,em.w,T,-d,l);
+             L+=throughput*Li*response*mis(q,spherePDF)/q;
+          }
+       }
+       forwardPdf=spherePDF;
+       float u=sample1(rng);
+       vec3 next=frameDir(T,2.*u-1.,2.*PI*sample1(rng));
+       al.rgb=4.*PI*fiberResponse(interp(addr+2u,w),profile.xyz,coverage,rng,al.a==6.,interp(addr+1u,w).yzw,n,al.rgb,B,variance,axis.w,em.w,T,-d,next);
+       d=next;event=1;
+    }else if(al.a==4.){
+       vec4 skin=interp(addr+1u,w),coat=interp(addr+2u,w),tint=interp(addr+3u,w),sheen=interp(addr+4u,w),film=interp(addr+5u,w);
+       float eta=entering?em.w:1./em.w;
+       float nv=clamp(-dot(N,d),0.,1.);
+       float nl=max(0.,dot(N,sun));
+       vec3 dummy;uint hit;
+       vec4 surface=interp(addr+6u,w);
+       vec3 tangent=mix(interp(pc.draw.w+uint(pc.pose.x)*pc.draw.z+ids,w).xyz,interp(pc.draw.w+uint(pc.pose.y)*pc.draw.z+ids,w).xyz,pc.pose.z);
+       mat3 basis=localFrame(N,tangent,surface.z);
+       vec2 axes=axesGGX(B.x,surface.y);
+       vec3 wo=transpose(basis)*(-d);
+       float diffuse=(1.-B.y)*(1.-B.z);
+       if(nl>0.&&clearSun(offsetPoint(p,N),sun,0xffffffffu,rng)){
+          vec3 h=normalize(sun-d);
+          float nh=clamp(dot(N,h),0.,1.),vh=clamp(dot(-d,h),0.,1.);
+          float fc=fresnel(vh,coat.w);
+          vec3 F=specColor(interp(addr+7u,w).xy,al,B,tint,vh,eta);
+          vec3 brdf=F*anisoLight(wo,transpose(basis)*sun,axes)+(1.-F)*al.rgb*diffuse*(1.-skin.w)*roughDiffuse(al.rgb,interp(addr+6u,w).x,N,-d,sun);
+          brdf=brdf*coating(film.rgb,coat.y,fc)+coat.y*fc*directSpec(coat.z,nh,nl,nv);
+          brdf+=tint.w*sheen.rgb*pow(1.-vh,5.)*nl/PI;
+          L+=throughput*brdf*pc.tint.rgb*pc.light.y*transmittance(p,sun,INF,true);
+       }
+       float fc=fresnel(nv,coat.w);
+       bool top=sample1(rng)<coat.y*fc;
+       if(!top)throughput*=coating(film.rgb,coat.y,fc)/(1.-coat.y*fc);
+       vec3 F=specColor(interp(addr+7u,w).xy,al,B,tint,nv,eta);
+       float prob=max(F.x,max(F.y,F.z));
+       bool glossy=top||sample1(rng)<prob;
+       bool transmit=!glossy&&B.y<1.&&sample1(rng)<B.z;
+       if(!glossy&&B.y>=1.)break;
+       if(glossy||transmit){
+          vec2 widths=top?vec2(sqr(coat.z)):axes;
+          float u=sample1(rng);
+          float v=sample1(rng);
+          vec3 H=widths.x>0.?basis*sampleVisible(wo,widths.x,widths.y,vec2(u,v)):N;
+          if(dot(d,H)>=0.)break;
+          if(transmit){
+             al.rgb*=(1.-F)*(1.-B.y)/(1.-prob);
+             vec3 refracted=refract(d,H,1./eta);
+             if(dot(refracted,refracted)==0.){d=reflect(d,H);event=1;}
+             else {d=refracted;event=2;}
+          }else{
+             al.rgb=top?vec3(1):F/prob;
+             d=reflect(d,H);event=1;
+          }
+          if((event==1)!=(dot(d,N)>0.))break;
+          if(widths.x>0.&&wo.z>0.){
+             float G1=2.*wo.z/(wo.z+projectedLength(wo,widths));
+             for(int lightKind=0;lightKind<2;lightKind++){
+                float q;vec3 l,Li;
+                vec3 from=offsetPoint(p,transmit?-N:N);
+                if(lightKind==0){l=sphere(rng);q=spherePDF;Li=sky(from,l,0xffffffffu,rng);}
+                else Li=areaSample(from,l,q,rng,0xffffffffu);
+                if(q<=0.)continue;
+                vec3 wi=transpose(basis)*l;
+                float density=microPdf(wo,wi,widths,transmit,eta);
+                if(density>0.)L+=throughput*al.rgb*Li*(jointGGX(wo,wi,widths)/G1)*(density/q)*mis(q,density);
+             }
+             forwardPdf=microPdf(wo,transpose(basis)*d,widths,transmit,eta);
+             throughput*=jointGGX(wo,transpose(basis)*d,widths)/G1;
+          }
+       }else{
+          throughput*=(1.-F)*(1.-B.y)/(1.-prob);
+          bool enteredWalk=sample1(rng)<skin.w;
+          if(enteredWalk){
+             vec3 gain;
+             if(!walk(id,p,N,al.rgb,skin.rgb*coat.x,rng,gain))break;
+             al.rgb=gain;
+             nl=max(0.,dot(N,sun));
+             if(nl>0.&&clearSun(offsetPoint(p,N),sun,0xffffffffu,rng))
+                L+=throughput*gain*nl*pc.tint.rgb*pc.light.y*transmittance(p,sun,INF,true)/PI;
+          }
+          float u=sample1(rng);
+          vec3 incoming=-d;
+          float rd=enteredWalk?0.:interp(addr+6u,w).x;
+          L+=throughput*diffuseSky(p,N,incoming,al.rgb,rd,rng);
+          d=frameDir(N,sqrt(u),2.*PI*sample1(rng));
+          forwardPdf=max(0.,dot(N,d))/PI;
+          if(!enteredWalk)al.rgb*=PI*roughDiffuse(al.rgb,rd,N,incoming,d)/max(EPSILON,dot(N,d));
+       }
+    }else if(al.a==0.){
+       float cosLight=max(0.,dot(N,sun));
+       vec3 dummy;uint tag;
+       if(cosLight>0.&&clearSun(offsetPoint(p,N),sun,0xffffffffu,rng))
+          L+=throughput*al.rgb*pc.tint.rgb*pc.light.y*transmittance(p,sun,INF,true)*cosLight/PI;
+       L+=throughput*diffuseSky(p,N,-d,al.rgb,0.,rng);
+       float u=sample1(rng),v=sample1(rng);
+       vec2 xy=disk(vec2(u,v));
+       vec3 T=normalize(cross(N,abs(N.x)<abs(N.y)?vec3(1,0,0):vec3(0,1,0)));
+       d=xy.x*T+xy.y*cross(N,T)+sqrt(max(0.,1.-dot(xy,xy)))*N;
+       forwardPdf=max(0.,dot(N,d))/PI;
+    }else{
+       event=1;
+       float eta=entering?em.w:1./em.w;
+       float ci=clamp(-dot(d,N),0.,1.);
+       float ct2=eta*eta-(1.-ci*ci);
+       if(al.a==2.&&ct2>0.&&sample1(rng)>=fresnel(ci,eta)){
+          d=bend(-d,N,-sqrt(ct2)/eta,1./eta);event=2;
+       }else d=reflect(d,N);
+    }
+    state=int(row[event+1]);
+    throughput*=al.rgb;
+    p=offsetPoint(p,dot(d,N)<0.?-N:N);
+    d=normalize(d);
+    if(!advancePath(p,d,sun,rng,transparent,volumes,channel,bounce+1,surfaceCounts,skip,forwardPdf,emissionWeight,L,throughput,n,id))break;
+    ids=hitIds;w=hitWeights;
+ }
+ return L;
+}
+void main(){
+ uint index=uint(gl_FragCoord.y)*1920u+uint(gl_FragCoord.x);
+ if(pc.pose.w==3.){
+    vec3 c=max(buf[pc.bank.z+index].rgb,vec3(0));
+    pixel=vec4(mix(12.92*c,1.055*pow(c,vec3(1./2.4))-.055,greaterThan(c,vec3(.0031308))),1.);
+    return;
+ }
+ if(pc.pose.w!=0.)discard;
+ vec4 center=buf[pc.bank.x];
+ vec3 side=vec3(cos(pc.camera.x),sin(pc.camera.x),0.);
+ vec3 view=vec3(side.y,-side.x,0.)*cos(pc.camera.y)+vec3(0.,0.,sin(pc.camera.y));
+ vec3 up=cross(view,side);
+ float theta=pc.light.x*2.*PI/256.;
+ vec3 sun=normalize(vec3(sin(theta),-cos(theta),pc.light.z));
+ vec2 xy=(gl_FragCoord.xy-vec2(960.,540.))/540./pc.camera.z;
+ vec3 origin=center.xyz+center.w*(xy.x*side-xy.y*up+view)+pc.camera.w*up;
+ vec3 mean=vec3(0);
+ for(int k=0;k<SAMPLE_COUNT;k++){
+    uint rng=seedPixel(index,uint(k));
+    sample1(rng);
+    float dx=sample1(rng)-.5;
+    float dy=sample1(rng)-.5;
+    vec3 jitter=center.w*(dx*side-dy*up)/(540.*pc.camera.z);
+    vec3 value=integrate(origin+jitter,-view,sun,rng);
+    mean+=(value-mean)/float(k+1);
+ }
+ pixel=vec4(mean,1.);
+}
