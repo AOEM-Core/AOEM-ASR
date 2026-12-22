@@ -134,11 +134,11 @@ float microPdf(vec3 o,vec3 i,vec2 widths,bool transmit,float eta){
  float hPdf=D*2.*oh/(o.z+projectedLength(o,widths));
  return hPdf*(refracting?abs(ih)*eta*eta/dot(v,v):.25/oh);
 }
-float areaPdf(uvec3 ids,float dist,vec3 d){
+float areaPdf(uvec3 ids,float dist,vec3 d,vec3 origin){
  vec3 x=point(ids.x);
  float areaCos=abs(dot(cross(point(ids.y)-x,point(ids.z)-x),d))*.5;
  float norm=areaCos;
- return norm>0.?lightMass(ids)*dist*dist/norm:0.;
+ return norm>0.?lightMass(ids,origin)*dist*dist/norm:0.;
 }
 vec3 emissionAt(uvec3 ids,vec3 w){
  uvec3 a=floatBitsToUint(vec3(buf[pc.geo.x+ids.x].w,buf[pc.geo.x+ids.y].w,buf[pc.geo.x+ids.z].w));
@@ -151,7 +151,7 @@ vec3 areaSample(vec3 origin,out vec3 l,out float pdf,inout uint rng,uint skip){
  uvec2 lights=lightRange();
  pdf=0.;l=vec3(0);
  if(lights.y==0u)return vec3(0);
- uint pick=chooseLight(lights,rng);
+ uint pick=chooseLight(lights,origin,rng);
  uvec3 ids=floatBitsToUint(buf[lights.x+pick].xyz);
  float a=sqrt(sample1(rng)),b=sample1(rng);
  vec3 dest=(1.-a)*point(ids.x)+a*((1.-b)*point(ids.y)+b*point(ids.z));
@@ -161,7 +161,7 @@ vec3 areaSample(vec3 origin,out vec3 l,out float pdf,inout uint rng,uint skip){
  vec3 normal;uint tag;int alpha=0;
  float t=visibleHit(origin,l,normal,tag,skip,rng,alpha);
  if(t<=0.||t==INF||any(notEqual(hitIds,ids)))return vec3(0);
- pdf=areaPdf(ids,t,l);
+ pdf=areaPdf(ids,t,l,origin);
  return emissionAt(ids,hitWeights)*transmittance(origin,l,t,true);
 }
 vec3 diffuseSky(vec3 p,vec3 N,vec3 wi,vec3 color,float rough,inout uint seed){
@@ -208,7 +208,7 @@ bool advancePath(inout vec3 p,inout vec3 d,vec3 sun,inout uint rng,inout int tra
       bool angular=false;
       vec4 params=vec4(0);
       if(tree.y>0u && layoutInfo.y==0u && layoutInfo.z==0u){
-         vec3 center=centerLight(tree,chooseLight(tree,rng));
+         vec3 center=centerLight(tree,chooseLight(tree,p,rng));
          angular=angularRange(center-(p+d*segment(m,p,d,t).x),d,mass,params);
       }
       for(int strategy=0;strategy<3;strategy++){
@@ -229,7 +229,7 @@ bool advancePath(inout vec3 p,inout vec3 d,vec3 sun,inout uint rng,inout int tra
    throughput*=transmittance(p,d,t,false);
    if(collision<0){
       if(t==INF){L+=throughput*(forwardPdf>0.?mis(forwardPdf,spherePDF):1.)*buf[pc.bank.x+1u].rgb;return false;}
-      if(forwardPdf>0.)emissionWeight=mis(forwardPdf,areaPdf(hitIds,t,d));
+      if(forwardPdf>0.)emissionWeight=mis(forwardPdf,areaPdf(hitIds,t,d,p));
       transparent=ahead;p+=t*d;n=shadingNormal(n);return true;
    }
    if(JOINT_STOP)return false;

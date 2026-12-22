@@ -12,7 +12,7 @@ def write(desc,scene,skip,vertex,fragment,out):
     assert all(s[:4]==b'\x03\x02#\x07' and len(s)%4==0 for s in [v,f])
     with out.open('xb') as dest:
         def put(fmt,*args):dest.write(struct.pack('<'+fmt,*args))
-        put('4sI16sQQ7I4f',b'ASR2',1,bytes.fromhex(desc['device']),size,idx,len(v),len(f),n,desc['initial'],len(refs),len(clips),desc['transitionMs'],*desc['clear'])
+        put('4sI16sQQ7I4f',b'ASR2',desc.get('version',1),bytes.fromhex(desc['device']),size,idx,len(v),len(f),n,desc['initial'],len(refs),len(clips),desc['transitionMs'],*desc['clear'])
         for p in poses:
             label=p['name'].encode('utf-16le')
             assert 0<len(label)<=1024

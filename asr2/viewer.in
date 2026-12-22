@@ -19,6 +19,7 @@ static_assert(sizeof(Frame)==128&&sizeof(Route)==76&&sizeof(View)==20);
 vector<Pose> poses;vector<Route> routes;vector<View> views;vector<Clip> clips;
 U look,previousKey,plate=0,palette=0,initial,transition;
 int active=-1;
+bool progressive=false;
 bool reference=false,spin=false,stop=false;
 float yaw=0,pitch=0,zoom=1,pan=0,light=0,intensity=1,elev=0;
 double change=0;
@@ -28,7 +29,7 @@ void loadScene(const filesystem::path& path){
  ifstream file(path,ios::binary);check(bool(file));
  auto bytes=[&](void* p,size_t n){check(bool(file.read((char*)p,n)));};
  auto word=[&](){U v;bytes(&v,4);return v;};
- check(word()==0x32525341&&word()==1);
+ check(word()==0x32525341); U version=word();check(version==1||version==2);progressive=version==2;
  unsigned char uuid[16];uint64_t size,idx;
  bytes(uuid,16);bytes(&size,8);bytes(&idx,8);
  U vs=word(),fs=word(),n=word();initial=word();U nv=word(),nc=word();transition=word();
@@ -101,6 +102,14 @@ void render(double now){
  {fmodf(fmodf(light,360)+360,360)*(256.f/360),intensity,elev,1},
  {rgb[palette][0],rgb[palette][1],rgb[palette][2],0},{}};
  memcpy(arg.bind,r.b,sizeof(r.b));if(reference)arg.bind[11]=views[plate].offset;
+ static Frame previous{};
+ static U age=0;
+ if(progressive){
+    age=(!reference && !memcmp(&previous,&arg,sizeof(arg)))?min(age+1u,16777215u):0;
+    previous=arg;
+    arg.tint[3]=float(age);
+    arg.sun[3]=-1.f;
+ }
  if(frame_vk(&arg,sizeof(arg),r.first,r.count,nullptr))throw runtime_error(error_text());
 }
 int WINAPI wWinMain(HINSTANCE inst,HINSTANCE,LPWSTR,int){

@@ -12,6 +12,7 @@ def plan(classes,blocks,report):
     def channel(name,i,j):
         x=z.Real(name)
         values=[float(m[i,j]) for m in mats]
+        if name=='metallic' and any(m[7,3] for m in mats):values.extend([0.,1.])
         lo,hi=(min(values),max(values)) if values else (0.,1.)
         if not (0<=lo<=hi<=1):raise ValueError(name)
         return x,z.And(x>=lo,x<=hi)

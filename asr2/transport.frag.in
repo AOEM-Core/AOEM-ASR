@@ -98,8 +98,9 @@ vec3 integrate(vec3 p,vec3 d,vec3 sun,uint rng){
  for(int bounce=0;bounce<=LIMIT;bounce++){
     uvec3 addr=floatBitsToUint(vec3(buf[pc.geo.x+ids.x].w,buf[pc.geo.x+ids.y].w,buf[pc.geo.x+ids.z].w));
     vec3 info=interp(addr+10u,w).xyz;
+    float conditionalU=-1.;
     if(MAX_COMPONENTS>1&&info.z>1.){
-        float choice=sample1(rng)*info.y;
+        float choice=PICK_THRESHOLD;
         float cumulative=0.;
         uvec3 selected=addr;
         for(int j=0;j<MAX_COMPONENTS&&j<int(info.z);j++){
@@ -107,6 +108,7 @@ vec3 integrate(vec3 p,vec3 d,vec3 sun,uint rng){
            float mass=interp(candidate+10u,w).x;
            if(mass<=0.)continue;
            selected=candidate;
+           conditionalU=clamp((choice-cumulative)/mass,0.,uintBitsToFloat(0x3f7fffffu));
            cumulative+=mass;
            if(choice<cumulative)break;
         }
@@ -116,10 +118,14 @@ vec3 integrate(vec3 p,vec3 d,vec3 sun,uint rng){
     vec4 al=interp(addr+8u,w),em=interp(addr+9u,w);
     al.a=buf[addr.x+8u].a;
     uint colorCode=uint(buf[addr.x+10u].w);
-    if(colorCode!=0u){
+    vec4 paramsB=interp(addr,w);
+    uvec2 scalarCodes=uvec2(buf[addr.x+7u].zw);
+    if(colorCode!=0u||any(notEqual(scalarCodes,uvec2(0)))){
        uvec3 uvSlots=pc.geo.w-pc.geo.z+ids;
        vec2 uv=mix(interp(uvSlots+uint(pc.pose.x)*pc.draw.z,w).xy,interp(uvSlots+uint(pc.pose.y)*pc.draw.z,w).xy,pc.pose.z);
-       al.rgb=evaluateColor(colorCode,uv,al.rgb);
+       if(colorCode!=0u)al.rgb=evaluateColor(colorCode,uv,al.rgb);
+       if(scalarCodes.x!=0u)paramsB.x=clamp(evaluateColor(scalarCodes.x,uv,paramsB.xxx).x,0.,1.);
+       if(scalarCodes.y!=0u)paramsB.y=clamp(evaluateColor(scalarCodes.y,uv,paramsB.yyy).x,0.,1.);
     }
     L+=throughput*emissionWeight*em.rgb;
     if(state<0||bounce+volumes>=LIMIT||al.a==3.)break;
@@ -133,7 +139,7 @@ vec3 integrate(vec3 p,vec3 d,vec3 sun,uint rng){
     }
     float forwardPdf=0.;
     int event=0;uint skip=0xffffffffu;
-    vec4 B=interp(addr,w);
+    vec4 B=paramsB;
     if(al.a>=5.){
        vec4 axis=mix(interp(pc.draw.w+uint(pc.pose.x)*pc.draw.z+ids,w),interp(pc.draw.w+uint(pc.pose.y)*pc.draw.z+ids,w),pc.pose.z);
        vec3 T=normalize(axis.xyz);
@@ -234,7 +240,7 @@ vec3 integrate(vec3 p,vec3 d,vec3 sun,uint rng){
           vec3 incoming=-d;
           float rd=enteredWalk?0.:interp(addr+6u,w).x;
           L+=throughput*diffuseSky(p,N,incoming,al.rgb,rd,rng);
-          d=sampleDiffuse(p,N,rng,forwardPdf);
+          d=sampleDiffuse(p,N,rng,forwardPdf,conditionalU);
           if(dot(N,d)<=0.||forwardPdf<=0.)break;
           if(!enteredWalk)al.rgb*=roughDiffuse(al.rgb,rd,N,incoming,d)/forwardPdf;
           else al.rgb*=dot(N,d)/(PI*forwardPdf);
@@ -245,7 +251,7 @@ vec3 integrate(vec3 p,vec3 d,vec3 sun,uint rng){
        if(cosLight>0.&&clearSun(offsetPoint(p,N),sun,0xffffffffu,rng))
           L+=throughput*al.rgb*pc.tint.rgb*pc.light.y*transmittance(p,sun,INF,true)*cosLight/PI;
        L+=throughput*diffuseSky(p,N,-d,al.rgb,0.,rng);
-       d=sampleDiffuse(p,N,rng,forwardPdf);
+       d=sampleDiffuse(p,N,rng,forwardPdf,conditionalU);
        if(dot(N,d)<=0.||forwardPdf<=0.)break;
        al.rgb*=dot(N,d)/(PI*forwardPdf);
     }else{
@@ -282,15 +288,32 @@ void main(){
  vec3 sun=normalize(vec3(sin(theta),-cos(theta),pc.light.z));
  vec2 xy=(gl_FragCoord.xy-vec2(960.,540.))/540./pc.camera.z;
  vec3 origin=center.xyz+center.w*(xy.x*side-xy.y*up+view)+pc.camera.w*up;
+ float age=pc.tint.w;
+ vec4 history=vec4(0);
+ if(age>0.)history=buf[pc.bank.z+index];
+ if(history.w>0.){
+    float code=history.w-1.;
+    float thetaH=mod(code,4096.)*(2.*PI/4096.);
+    float zH=floor(code/4096.)*(2./4095.)-1.;
+    previousDirection=vec3(vec2(cos(thetaH),sin(thetaH))*sqrt(max(0.,1.-zH*zH)),zH);
+ }
+ float best=0.,guide=history.w;
  vec3 mean=vec3(0);
  for(int k=0;k<SAMPLE_COUNT;k++){
-    uint rng=seedPixel(index,uint(k));
+    uint rng=seedPixel(index,uint(k)+uint(age)*uint(SAMPLE_COUNT));
+    firstDiffuse=vec3(0);
     sample1(rng);
     float dx=sample1(rng)-.5;
     float dy=sample1(rng)-.5;
     vec3 jitter=center.w*(dx*side-dy*up)/(540.*pc.camera.z);
     vec3 value=integrate(origin+jitter,-view,sun,rng);
+    float score=dot(value,vec3(1));
+    if(score>best && dot(firstDiffuse,firstDiffuse)>0.){
+       best=score;
+       float turn=firstDiffuse.xy==vec2(0)?0.:atan(firstDiffuse.y,firstDiffuse.x)/(2.*PI);
+       guide=1.+mod(round(turn*4096.),4096.)+4096.*round((clamp(firstDiffuse.z,-1.,1.)+1.)*2047.5);
+    }
     mean+=(value-mean)/float(k+1);
  }
- pixel=vec4(mean,1.);
+ pixel=vec4(history.rgb+(mean-history.rgb)/(age+1.),guide);
 }

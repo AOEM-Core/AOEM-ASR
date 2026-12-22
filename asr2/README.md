@@ -90,3 +90,35 @@ RGB ramp hit programs support linear, ease and constant interpolation with
 strictly increasing positions. Arbitrary shader graphs remain unsupported.
 Combined compile passed spirv-val at 728220 fragment bytes. No GPU timing,
 scene export, visual comparison or numerical acceptance has been performed.
+
+## R01D-13 through 15 integration branch
+
+The viewer can load version 1 and version 2 bundles. Recompile the bundle
+for the new transport path. Version 2 disables the unused legacy shadow pass
+that would overwrite history. A fragment-to-transfer execution dependency
+orders previous-frame reads before the resolve copy. The 128-byte push block
+carries a static-frame count. Changes reset accumulation. Static views reuse
+the resolved linear RGB and pack a diffuse direction into alpha. This is
+screen-local history without reprojection, denoising or a learned spatial field.
+The direction comes from the highest total-radiance sample in the last batch,
+which may include unrelated direct light. Moving shots still need separate QA.
+
+Emitter selection traverses a centroid-split heap with bounds over poses.
+Forward and reverse queries share receiver-distance and power weighting.
+Run python asr2/check_heap.py for the CPU layout check. The 11 sizes and 3
+receivers passed. This is a custom proposal, not full Cycles light tree parity.
+Texture programs now drive hit roughness and metallic as well as base color.
+Mixed closure picking derives the threshold from the Cycles picker and checks
+the CSD product proposal with independent draw and total weight variables.
+The interval residual is reused for conditional diffuse sampling. Three fits
+returned degree two. Loop scheduling and other closures still use templates.
+
+Build probe.cpp beside the generated viewer.cpp with the viewer compile flags
+and console subsystem. Pass one trusted bundle path. This no-window diagnostic
+prints GPU timestamp sums in milliseconds for 64 submissions with null output.
+On RTX 5090, 1920x1080, one sample, four bounces, a synthetic diffuse/mirror
+sphere and two emissive spheres gave median 2.379 ms, P95 3.091 ms, max 12.015 ms.
+A separate one-frame diagnostic readback after accumulation had finite pixels.
+These numbers exclude presentation and are not digital-human benchmarks.
+Full material coverage, whole-integrator synthesis and matched Cycles validation
+are still open. No release acceptance or performance claim for other scenes.

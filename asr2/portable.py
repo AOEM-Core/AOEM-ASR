@@ -44,6 +44,8 @@ def compile_program(kernel,limits,classes,out,blocks=None,media=(),programs=(),t
     s=(here/'transport.frag.in').read_text(encoding='utf-8-sig')
     walk=re.search(r'#define BSSRDF_MAX_BOUNCES\s+(\d+)',read('types.h'))[1]
     lib=(here/'closures.glsl').read_text(encoding='utf-8-sig')
+    import selection
+    s=s.replace("PICK_THRESHOLD",selection.lower(read,body,report))
     import roulette
     old_rr='float prob=RR_PROB;\n       if(sample1(rng)>=prob)break;\n       throughput/=prob;'
     if s.count(old_rr)!=1:raise ValueError('roulette site mismatch')
@@ -105,6 +107,7 @@ def compile_program(kernel,limits,classes,out,blocks=None,media=(),programs=(),t
         # The selector is finite. Upper-bound reachability over every Principled binding.
         mats=[b for k,b in blocks if k==4]
         for field,i,j in [('skin.w',1,3),('coat.y',2,1),('B.z',0,2),('B.y',0,1),('tint.w',3,3)]:
+            if field=='B.y' and any(b[7,3] for b in mats):continue
             values=set(float(b[i,j]) for b in mats)
             if len(values)!=1 or not values.issubset({0.,1.}):continue
             z=machine.z3.Real('socket')
@@ -162,7 +165,7 @@ def compile_scene(spec,root,out,kernel):
     if any(not g for g in groups):raise ValueError('empty closure')
     starts=np.cumsum([0]+[len(g) for g in groups[:-1]],dtype='<u4')
     unique={s:i for i,s in enumerate(dict.fromkeys(signatures))}
-    graphs=[tuple(b.get('colorProgram',0) for w,b in g) for g in groups]
+    graphs=[tuple((b.get('colorProgram',0),tuple(b['layers'][7][2:]) if b['closure']=='principled' else ()) for w,b in g) for g in groups]
     graphs_id={key:i for i,key in enumerate(dict.fromkeys(graphs))}
     graph_id=np.asarray([graphs_id[key] for key in graphs])[index]
     layout=np.asarray([unique[s] for s in signatures])[index]
@@ -190,6 +193,10 @@ def compile_scene(spec,root,out,kernel):
             data=np.asarray(m['layers'],dtype='<f4')
             if data.shape!=((8 if mode==4 else 3),4) or not np.isfinite(data).all() or eta<=1:raise ValueError('layer layout or IOR')
 
+            if mode==4:
+                for slot in data[7,2:]:
+                    if not (0<=slot<=len(spec.get('colorPrograms',[])) and slot==int(slot)):
+                        raise ValueError('invalid scalar program')
             block[:len(data)]=data
         layers.append(block)
         props.append([[*color,mode],[*em,eta]])
@@ -282,7 +289,7 @@ def compile_scene(spec,root,out,kernel):
         k=int(select[a,b])
         args=[a*v,b*v,noff,mat,tree['table']+tree['faces'],tree['nodes'],tree['table'],1<<k,cam,states,image,0,0,0,v,tangent]
         routes.append(dict(first=0,count=3,snap=snap,bindings=args))
-    desc=dict(device=spec['device'],poses=poses,routes=routes,initial=spec['initial'],indexBytes=idx,views=[],clips=spec.get('clips',[]),transitionMs=spec['transitionMs'],clear=[*spec['environment'],0.])
+    desc=dict(version=2,device=spec['device'],poses=poses,routes=routes,initial=spec['initial'],indexBytes=idx,views=[],clips=spec.get('clips',[]),transitionMs=spec['transitionMs'],clear=[*spec['environment'],0.])
     write(desc,file,0,out/'vert.spv',out/'frag.spv',out/'scene.asr')
 
 if __name__=='__main__':

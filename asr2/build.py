@@ -13,6 +13,13 @@ exec(compile(build,'bridge_builder','exec'))
 bridge=out/'bridge.inc'
 s=bridge.read_text()
 s=s.replace('ca.clearValue.color={{.8829268f,.76249206f,1.4144852f,0.f}};', 'memcpy(ca.clearValue.color.float32,sceneClear,sizeof(sceneClear));')
+marker="if(shadow&&ref)"
+if s.count(marker)!=1:raise ValueError("unexpected bridge shadow pass")
+s=s.replace(marker,"if(shadow&&(ref||args[11]==0xbf800000u))")
+marker="vkCmdCopyImageToBuffer(cmd,rgb.obj,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,scene.obj"
+if s.count(marker)!=1:raise ValueError("unexpected resolve path")
+s=s.replace(marker,"""vkCmdPipelineBarrier(cmd,VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,VK_PIPELINE_STAGE_TRANSFER_BIT,0,0,nullptr,0,nullptr,0,nullptr);
+                """+marker)
 bridge.write_text('static float sceneClear[4];\n'+s)
 (out/'viewer.cpp').write_text(source,encoding='utf8')
 sdk=Path(os.environ['VULKAN_SDK'])

@@ -73,6 +73,8 @@ def compile_leaf(material,node):
                    [*value('Specular Tint'),value('Sheen Weight')],
                    [*value('Sheen Tint'),value('Sheen Roughness')],
                    [*value('Coat Tint'),value('Subsurface IOR')],[value('Diffuse Roughness'),value('Anisotropic IOR Level'),value('Anisotropic Rotation'),value('Alpha')],[value('Thin Film Thickness'),value('Thin Film IOR'),0,0]]
+        if not hair:
+            extra[7][2:]=[baker.compile(node.inputs[key],graph) for key in ('Roughness','Metallic')]
         return dict(colorProgram=0 if hair else baker.compile(node.inputs["Base Color"],graph),closure='chiang' if hair else 'principled',reflectance=rgb,radiance=em,ior=value('IOR'),layers=extra)
     kind={'BSDF_DIFFUSE':'diffuse','BSDF_GLASS':'dielectric','BSDF_ANISOTROPIC':'mirror','BSDF_GLOSSY':'mirror','EMISSION':'emission'}.get(node.type)
     if not kind:raise ValueError(material.name+' unsupported closure '+node.type)
@@ -82,6 +84,7 @@ def compile_leaf(material,node):
     result={'closure':kind,'reflectance':[0,0,0],'radiance':[0,0,0]}
     if kind=='emission':result['radiance']=(rgb*socket(node,'Strength')).tolist()
     else:result['reflectance']=rgb.tolist()
+    if kind!='emission':result['colorProgram']=baker.compile(node.inputs['Color'],graph)
     if kind=='dielectric':result['ior']=socket(node,'IOR')
     return result
 def read_volume(obj):
@@ -190,7 +193,7 @@ for pose in spec['poses']:
                         if not N.length:raise ValueError('zero mapped normal')
                     nor.append(tuple((inv@N).normalized()))
                     profile.append([0]*4)
-                    if any(b.get('colorProgram',0) for _,b in record.get('components',[(1,record)])):
+                    if any(b.get('colorProgram',0) or (b['closure']=='principled' and any(b['layers'][7][2:])) for _,b in record.get('components',[(1,record)])):
                         profile[-1]=[*graph.uv()[:2],0.,0.]
                     if record['closure']=='huang':
                         if 'strand_major' not in mesh.attributes or 'strand_radius' not in mesh.attributes:raise ValueError('Huang mesh needs strand_major and strand_radius')
