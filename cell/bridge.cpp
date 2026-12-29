@@ -1,7 +1,7 @@
 #include "bridge.inc"
 
 // Select a physical GPU by UUID. Never accept an ICD software fallback.
-API int cell_device(uint8_t* uuid, char* name, int pinned) {
+API int cell_device_limits(uint8_t* uuid, char* name, int pinned, uint32_t* range) {
     VkInstance instance{};
     try {
         VkApplicationInfo app{VK_STRUCTURE_TYPE_APPLICATION_INFO};
@@ -24,6 +24,7 @@ API int cell_device(uint8_t* uuid, char* name, int pinned) {
                (!pinned && p.vendorID!=0x10de) || (pinned && std::memcmp(id.deviceUUID,uuid,16))) continue;
             std::memcpy(uuid,id.deviceUUID,16);
             std::memcpy(name,p.deviceName,VK_MAX_PHYSICAL_DEVICE_NAME_SIZE);
+            if(range)*range=p.limits.maxStorageBufferRange;
             found++;
         }
         if(found!=1)throw std::runtime_error("Expected one native Vulkan GPU. Set ASR_DEVICE_UUID.");
@@ -34,5 +35,8 @@ API int cell_device(uint8_t* uuid, char* name, int pinned) {
         message=e.what();
         return 1;
     }
+}
+API int cell_device(uint8_t* uuid, char* name, int pinned) {
+    return cell_device_limits(uuid,name,pinned,nullptr);
 }
 API void cell_times(double* out){std::memcpy(out,gpu,sizeof(gpu));}

@@ -28,5 +28,5 @@ source=hashes(repo,['p02/draw.cpp','p03c/msaa.py','r01/build.py','r01/passes.inc
                     'cell/volume.vert','cell/volume.frag','cell/observer.py'])
 products=hashes(out,['libasr_cell.so','bridge.inc','vert.spv','frag.spv','distribution.glsl'])
 (out/'asr-build.json').write_text(json.dumps(dict(source=source,products=products,
-    spirv_val=bool(shutil.which('spirv-val'))),indent=2)+'\n')
+    volume_layout='asr.mask.tzyx.1',spirv_val=bool(shutil.which('spirv-val'))),indent=2)+'\n')
 print('Built R01 offscreen renderer',products)
