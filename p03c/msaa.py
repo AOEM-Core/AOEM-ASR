@@ -18,6 +18,8 @@ for before,after in [
     if cpp.count(before)!=1:raise ValueError('unexpected bridge version '+before)
     cpp=cpp.replace(before,after)
 (out/'aa.cpp').write_text(cpp,encoding='utf8')
+if sys.argv[2:]==['--source-only']:
+    sys.exit(0)
 sdk=Path(os.environ['VULKAN_SDK'])
 subprocess.run(['cl.exe','/O2','/std:c++17','/EHsc','/LD','/nologo','/I',str(sdk/'Include'),'aa.cpp',
                 '/link','/LIBPATH:'+str(sdk/'Lib'),'vulkan-1.lib','/OUT:msaa.dll'],cwd=out,check=True)
